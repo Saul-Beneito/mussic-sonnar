@@ -1,20 +1,11 @@
 import Link from "next/link";
 import { useId } from "react";
 
-// Símbolo de Mussic Sonnar: un anillo de sonar con una onda de sonido dentro.
+// Símbolo de Mussic Sonnar: un vinilo con surcos y el brazo del tocadiscos con la aguja apoyada.
 // Las mismas formas están en app/icon.svg (favicon) y public/logo*.svg.
-const BARS = [
-  { x: 17, h: 10 },
-  { x: 22.5, h: 20 },
-  { x: 28, h: 30 },
-  { x: 33.5, h: 22 },
-  { x: 39, h: 34 },
-  { x: 44.5, h: 18 },
-  { x: 50, h: 10 },
-];
-
 export function LogoMark({ className = "h-7 w-7" }: { className?: string }) {
   const id = useId().replace(/:/g, "");
+  const g = `url(#${id}-g)`;
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
       <defs>
@@ -23,13 +14,23 @@ export function LogoMark({ className = "h-7 w-7" }: { className?: string }) {
           <stop offset="1" stopColor="#c4b2ff" />
         </linearGradient>
       </defs>
-      <circle cx="32" cy="32" r="29" fill="none" stroke={`url(#${id}-g)`} strokeWidth="3.5" />
-      <circle cx="32" cy="32" r="22.5" fill="none" stroke="#8b5cf6" strokeOpacity="0.35" strokeWidth="1.5" />
-      <g fill={`url(#${id}-g)`}>
-        {BARS.map((b) => (
-          <rect key={b.x} x={b.x - 1.75} y={32 - b.h / 2} width="3.5" height={b.h} rx="1.75" />
-        ))}
+      {/* Disco */}
+      <circle cx="28" cy="35" r="26" fill="#120e1c" stroke={g} strokeWidth="3" />
+      {/* Surcos */}
+      <g fill="none" stroke="#8b5cf6" strokeWidth="0.9">
+        <circle cx="28" cy="35" r="21" strokeOpacity="0.45" />
+        <circle cx="28" cy="35" r="17" strokeOpacity="0.35" />
+        <circle cx="28" cy="35" r="13" strokeOpacity="0.25" />
       </g>
+      {/* Brillo */}
+      <path d="M11 24 A21 21 0 0 1 22 15" fill="none" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1.6" strokeLinecap="round" />
+      {/* Etiqueta central */}
+      <circle cx="28" cy="35" r="8" fill={g} />
+      <circle cx="28" cy="35" r="1.8" fill="#07060b" />
+      {/* Brazo y aguja */}
+      <circle cx="55" cy="8" r="4.5" fill="#07060b" stroke={g} strokeWidth="2.2" />
+      <path d="M55 8 L54 30 L44.5 43" fill="none" stroke="#c4b2ff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="40.5" y="41.5" width="7" height="4.6" rx="1.2" fill="#c4b2ff" transform="rotate(-54 44 43.8)" />
     </svg>
   );
 }

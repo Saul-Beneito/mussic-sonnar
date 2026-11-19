@@ -6,12 +6,10 @@
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="14" fill="#07060b"/>
-  <circle cx="32" cy="32" r="25" fill="none" stroke="url(#g)" stroke-width="4"/>
-  <g fill="url(#g)">
-    <rect x="17.5" y="27" width="4" height="10" rx="2"/>
-    <rect x="23.5" y="22" width="4" height="20" rx="2"/>
-    <rect x="29.5" y="19" width="4" height="26" rx="2"/>
-    <rect x="35.5" y="21" width="4" height="22" rx="2"/>
-    <rect x="41.5" y="25" width="4" height="14" rx="2"/>
-  </g>
+  <circle cx="29" cy="35" r="22" fill="#17121f" stroke="url(#g)" stroke-width="3.5"/>
+  <circle cx="29" cy="35" r="15.5" fill="none" stroke="#8b5cf6" stroke-opacity="0.5" stroke-width="1.4"/>
+  <circle cx="29" cy="35" r="8" fill="url(#g)"/>
+  <circle cx="29" cy="35" r="2" fill="#07060b"/>
+  <path d="M52 10 L51 30 L42 41" fill="none" stroke="#c4b2ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="52" cy="10" r="4" fill="#c4b2ff"/>
 </svg>
