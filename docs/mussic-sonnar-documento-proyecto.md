@@ -18,7 +18,7 @@ Mockup: https://canva.link/oljdtql08t52i7b
   - Confirmar los pesos de los tres modos de recomendación.
 - **Hecho:** prueba de cobertura de ReccoBeats con 20 artistas emergentes (2026-11-17): 20/20 con perfil de sonido. Segunda prueba con 48 artistas muy pequeños: 65 % con perfil útil. Ver "Prueba de ReccoBeats".
 - **Fase 0 terminada (2026-11-19):** ver "Fase 0: qué hay montado".
-- **Repositorio:** https://github.com/SaulBeneito/mussic-sonnar (privado, rama `main`).
+- **Repositorio:** https://github.com/Saul-Beneito/mussic-sonnar (privado, rama `main`).
 - **Fase 1 terminada (2026-11-19):** ver "Fase 1: prototipo visual".
 - **Siguiente paso:** Fase 2 (cuentas y funciones básicas). Necesita la clave de Last.fm y una cuenta SMTP para los emails.
 
@@ -252,7 +252,7 @@ Todas las pantallas con datos inventados, marcados con la etiqueta DEMO (`fronte
 
 | Servicio | Para qué | Variable de entorno | Fase | Estado |
 |---|---|---|---|---|
-| GitHub | Guardar el código ([SaulBeneito/mussic-sonnar](https://github.com/SaulBeneito/mussic-sonnar), privado) | — | 0 | Listo |
+| GitHub | Guardar el código ([Saul-Beneito/mussic-sonnar](https://github.com/Saul-Beneito/mussic-sonnar), privado) | — | 0 | Listo |
 | Node.js | Ejecutar frontend y backend | — | 0 | Instalado |
 | PostgreSQL local | Base de datos (usuario `mussic`, base `mussic_sonnar`) | `DATABASE_URL` | 0 | Listo |
 | Last.fm | Datos y similitud de artistas | `LASTFM_API_KEY` | 2 | Solicitada |
