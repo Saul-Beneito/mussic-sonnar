@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
+import { Logo } from "./logo";
+
+export { Logo };
 
 export const navItems = [
   { href: "/", label: "Inicio", icon: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
@@ -14,18 +17,6 @@ export const navItems = [
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
-}
-
-export function Logo() {
-  return (
-    <Link href="/" className="flex items-center gap-2 font-medium tracking-tight">
-      <svg viewBox="0 0 24 24" className="h-5 w-5 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-        <circle cx="12" cy="12" r="2" fill="currentColor" />
-        <path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" strokeLinecap="round" />
-      </svg>
-      Mussic Sonnar
-    </Link>
-  );
 }
 
 export function SiteHeader() {

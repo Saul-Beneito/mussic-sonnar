@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Logo } from "./site-header";
+import { Logo } from "./logo";
 import { DemoBadge, inputClass } from "./ui";
 
 export interface Field {
