@@ -13,6 +13,17 @@ El documento del proyecto está en [docs/mussic-sonnar-documento-proyecto.md](do
 | `docs/` | Documento del proyecto | — |
 | `scripts/` | Pruebas y utilidades (p. ej. la prueba de ReccoBeats) | — |
 
+## Arranque rápido
+
+Doble clic en **`arrancar.bat`**. El script:
+1. Comprueba Node.js y PostgreSQL, y arranca PostgreSQL si está parado.
+2. Comprueba los `.env`.
+3. Instala dependencias si faltan.
+4. Aplica las migraciones.
+5. Arranca frontend y backend, y abre http://localhost:3000 en el navegador cuando la web está lista.
+
+Para pararlo: Ctrl+C en su ventana. Si la web ya estaba en marcha, solo abre el navegador.
+
 ## Puesta en marcha (local)
 
 Requisitos: Node.js y PostgreSQL instalado como servicio.
