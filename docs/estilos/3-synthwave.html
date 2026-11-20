@@ -4,7 +4,7 @@
 <style>
   @import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;800&display=swap");
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  :root { --horizonte: 64%; --sol: min(38vw, 36vh, 420px); --morado: #8b5cf6; --lila: #c4b2ff; --rosa: #e14fd1; }
+  :root { --horizonte: 64%; --sol: min(34vw, 33vh, 380px); --morado: #8b5cf6; --lila: #c4b2ff; --rosa: #e14fd1; }
   html, body { height: 100%; }
   body { min-height: 640px; overflow: hidden; position: relative; color: #fff; font-family: "Geist", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
     background: linear-gradient(180deg, #06040d 0%, #120a26 38%, #2b0f4f var(--horizonte), #0a0614 var(--horizonte), #07040f 100%); }
@@ -51,16 +51,11 @@
   .niebla { position: absolute; inset: var(--horizonte) 0 auto 0; height: 90px; background: linear-gradient(180deg, #2b0f4f, transparent); z-index: 2; }
 
   /* Texto */
-  .bloque { position: absolute; z-index: 10; top: clamp(88px, 11vh, 120px); left: 0; right: 0; padding: 0 16px; text-align: center; }
-  h1 { font-size: clamp(44px, 6.4vw, 96px); line-height: .95; font-weight: 800; letter-spacing: -.04em; text-transform: uppercase;
+  .bloque { position: absolute; z-index: 10; top: clamp(80px, 9.5vh, 100px); left: 0; right: 0; padding: 0 16px; text-align: center; }
+  h1 { font-size: clamp(36px, 5vw, 76px); line-height: .95; font-weight: 800; letter-spacing: -.04em; text-transform: uppercase;
     background: linear-gradient(180deg, #fff 0%, #e9d5ff 45%, #c084fc 55%, var(--rosa) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-    filter: drop-shadow(0 4px 24px #e14fd155); position: relative; }
-  /* Destello que recorre el titular */
-  h1::after { content: "Find your next favorite sound"; position: absolute; inset: 0; white-space: pre-line;
-    background: linear-gradient(100deg, transparent 40%, #ffffffcc 50%, transparent 60%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-    animation: destello 5s ease-in-out infinite; }
-  @keyframes destello { 0% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
-  .bloque p { margin: 16px auto 0; max-width: 600px; font-size: clamp(15px, 1.3vw, 18px); color: #c9bfe6; }
+    filter: drop-shadow(0 4px 24px #e14fd155); }
+  .bloque p { margin: 14px auto 0; max-width: 600px; font-size: clamp(15px, 1.3vw, 18px); color: #c9bfe6; }
 
   .fila { position: absolute; z-index: 10; left: 50%; bottom: clamp(32px, 9vh, 96px); transform: translateX(-50%); width: min(640px, calc(100% - 32px)); display: flex; gap: 10px; }
   .buscador { flex: 1; height: 52px; display: flex; align-items: center; padding: 0 18px; border-radius: 12px; border: 1px solid #c084fc88; background: #0a0614cc; color: #a99ccb; font-size: 15px; backdrop-filter: blur(6px); }
@@ -109,8 +104,12 @@
       <rect x="53" y="42" width="1.6" height="16" rx=".8" style="animation-delay:-.3s"/><rect x="56" y="45" width="1.6" height="10" rx=".8" style="animation-delay:-.5s"/>
     </g>
     <g>
-      <path d="M87 13 L85.5 44 L73.5 63" fill="none" stroke="#e9d5ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="69" y="63.2" width="6.4" height="3.8" rx=".9" fill="#e9d5ff" transform="rotate(-57 72.2 65.1)"/>
+      <!-- Brazo más corto: la aguja se apoya en los surcos de la parte visible del disco -->
+      <path d="M87 13 L86.5 30 L76 41" fill="none" stroke="#e9d5ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="71.3" y="40.9" width="6.4" height="3.8" rx=".9" fill="#e9d5ff" transform="rotate(-45 74.5 42.8)"/>
+      <!-- Punta de la aguja con un pequeño brillo sobre el surco -->
+      <circle cx="72.4" cy="45.3" r="1.6" fill="#e14fd1" opacity=".45"/>
+      <circle cx="72.4" cy="45.3" r=".7" fill="#ffffff"/>
       <circle cx="87" cy="13" r="5.5" fill="#0c0a12" stroke="url(#borde)" stroke-width="1.3"/>
       <circle cx="87" cy="13" r="2" fill="#e9d5ff"/>
     </g>
