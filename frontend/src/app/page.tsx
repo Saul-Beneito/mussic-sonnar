@@ -4,7 +4,21 @@ import { FadeIn } from "@/components/fade-in";
 
 function SonarVisual() {
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[520px]" aria-hidden="true">
+    <div className="relative mx-auto aspect-square w-full max-w-[600px]" aria-hidden="true">
+      {/* Anillos grandes y fijos que salen del vinilo y pasan por detrás del texto: unen las dos mitades */}
+      {[
+        { inset: "-45%", opacity: 0.4 },
+        { inset: "-95%", opacity: 0.28 },
+        { inset: "-150%", opacity: 0.18 },
+      ].map((r) => (
+        <span
+          key={r.inset}
+          className="pointer-events-none absolute rounded-full border border-accent/60"
+          style={{ inset: r.inset, opacity: r.opacity }}
+        />
+      ))}
+      {/* Resplandor amplio que se extiende hacia el texto */}
+      <div className="pointer-events-none absolute -inset-[35%] -left-[90%] rounded-full bg-[radial-gradient(ellipse_at_65%_50%,rgba(124,58,237,0.22)_0%,rgba(124,58,237,0.08)_35%,transparent_65%)] blur-3xl" />
       <div className="absolute inset-[12%] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.55)_0%,rgba(124,58,237,0.18)_40%,transparent_70%)] blur-2xl" />
       {[0, 1, 2, 3].map((i) => (
         <span
@@ -83,8 +97,9 @@ export default function Home() {
   return (
     <main className="relative overflow-hidden">
       <div className="pointer-events-none absolute -top-40 right-[-20%] h-[700px] w-[700px] rounded-full bg-accent/10 blur-[140px]" />
-      <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pt-14 pb-16 sm:px-6 md:grid-cols-[1.05fr_1fr] md:pt-20 md:pb-24">
-        <FadeIn>
+      <section className="relative mx-auto grid max-w-6xl items-center gap-6 px-4 pt-14 pb-16 sm:px-6 md:grid-cols-[1fr_1fr] md:gap-0 md:pt-20 md:pb-24">
+        {/* El texto va por encima de los anillos y del resplandor del vinilo */}
+        <FadeIn className="relative z-10">
           <h1 className="text-5xl leading-[1.02] font-semibold tracking-tight sm:text-6xl lg:text-7xl">
             Find your
             <br />
@@ -114,7 +129,7 @@ export default function Home() {
             </Link>
           </div>
         </FadeIn>
-        <FadeIn delay={0.15}>
+        <FadeIn delay={0.15} className="md:-ml-16 md:-mr-10">
           <SonarVisual />
         </FadeIn>
       </section>
