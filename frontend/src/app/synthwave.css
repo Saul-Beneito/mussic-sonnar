@@ -1,0 +1,155 @@
+/* Portada synthwave del inicio: el vinilo se pone tras el horizonte sobre una rejilla de neón que avanza.
+   Prefijo sw- para no chocar con el resto de estilos. */
+
+.sw {
+  --sw-horizonte: 70%;
+  --sw-sol: min(62vw, 30svh, 380px);
+  --sw-morado: #8b5cf6;
+  --sw-rosa: #e14fd1;
+  position: relative;
+  overflow: hidden;
+  min-height: calc(100svh - 4rem - 4.5rem); /* menos cabecera y barra inferior del móvil */
+  background: linear-gradient(180deg, #06040d 0%, #120a26 40%, #2b0f4f var(--sw-horizonte), #0a0614 var(--sw-horizonte), #07040f 100%);
+}
+@media (min-width: 768px) {
+  .sw {
+    --sw-sol: min(34vw, 33svh, 380px);
+    min-height: calc(100svh - 4rem);
+  }
+}
+
+/* Estrellas */
+.sw-estrella {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #fff;
+  animation: sw-parpadeo 3s ease-in-out infinite;
+}
+
+/* Resplandor detrás del sol */
+.sw-halo {
+  position: absolute;
+  left: 50%;
+  top: var(--sw-horizonte);
+  width: min(90vw, 1100px);
+  aspect-ratio: 2 / 1;
+  transform: translate(-50%, -100%);
+  background: radial-gradient(ellipse at 50% 100%, #e14fd155 0%, #8b5cf633 30%, transparent 65%);
+  animation: sw-latido 4s ease-in-out infinite;
+}
+
+/* Vinilo-sol: asoma el 58 % por encima del horizonte, y su reflejo en el suelo */
+.sw-sol,
+.sw-reflejo {
+  position: absolute;
+  left: 50%;
+  top: var(--sw-horizonte);
+  width: var(--sw-sol);
+  aspect-ratio: 1;
+  clip-path: inset(0 0 42% 0);
+}
+.sw-sol {
+  transform: translate(-50%, -58%);
+}
+.sw-reflejo {
+  transform: translate(-50%, -42%) scaleY(-1);
+  opacity: 0.22;
+  mask-image: linear-gradient(180deg, transparent 12%, #000 58%);
+}
+.sw-disco {
+  transform-origin: 50px 50px;
+  animation: sw-giro 8s linear infinite;
+}
+.sw-onda rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sw-onda 1.2s ease-in-out infinite;
+}
+
+/* Horizonte y suelo */
+.sw-horizonte {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  top: var(--sw-horizonte);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--sw-rosa), var(--sw-morado), var(--sw-rosa), transparent);
+  box-shadow: 0 0 30px 6px #e14fd166;
+  animation: sw-latido 4s ease-in-out infinite;
+}
+.sw-suelo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: var(--sw-horizonte);
+  perspective: 300px;
+  perspective-origin: 50% 0;
+  overflow: hidden;
+}
+.sw-rejilla {
+  position: absolute;
+  left: -100%;
+  right: -100%;
+  top: 0;
+  height: 1000px;
+  transform: rotateX(72deg);
+  transform-origin: 50% 0;
+  background-image: linear-gradient(#c084fc 2px, transparent 2px), linear-gradient(90deg, #c084fc 2px, transparent 2px);
+  background-size: 80px 80px;
+  opacity: 0.5;
+  animation: sw-avance 1.4s linear infinite;
+}
+.sw-niebla {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: var(--sw-horizonte);
+  height: 90px;
+  background: linear-gradient(180deg, #2b0f4f, transparent);
+}
+
+/* Texto */
+.sw-titulo {
+  font-size: clamp(36px, 5vw, 76px);
+  line-height: 0.95;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff 0%, #e9d5ff 45%, #c084fc 55%, var(--sw-rosa) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 24px #e14fd155);
+}
+.sw-boton {
+  background: linear-gradient(90deg, var(--sw-morado), var(--sw-rosa));
+  animation: sw-brillo 2.6s ease-in-out infinite;
+}
+
+@keyframes sw-parpadeo {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.9; }
+}
+@keyframes sw-latido {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+@keyframes sw-giro {
+  to { transform: rotate(360deg); }
+}
+@keyframes sw-onda {
+  0%, 100% { transform: scaleY(0.4); }
+  50% { transform: scaleY(1); }
+}
+@keyframes sw-avance {
+  to { background-position: 0 80px, 0 0; }
+}
+@keyframes sw-brillo {
+  0%, 100% { box-shadow: 0 0 24px -6px var(--sw-rosa); }
+  50% { box-shadow: 0 0 40px 0 var(--sw-rosa); }
+}
