@@ -1,34 +1,126 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>Estilo 3 · Synthwave</title>
-<link rel="stylesheet" href="estilos.css">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estilo 3 · Synthwave</title>
 <style>
-  body { background: linear-gradient(180deg, #06040d 0%, #120a26 45%, #2b0f4f 62%, #0a0614 62.2%, #0a0614 100%); color: #fff; }
-  .nav { color: #fff; }
-  .nav li { color: #b4a7d6; } .nav li.on { color: #fff; background: linear-gradient(90deg, #8b5cf6, #e14fd1); }
-  .nav .avatar { border: 1px solid #e14fd166; color: #e9b8ff; }
-  .estrellas { position: absolute; inset: 0 0 40% 0; background-image: radial-gradient(1px 1px at 12% 20%, #fff8, transparent), radial-gradient(1px 1px at 30% 50%, #fff6, transparent), radial-gradient(1.5px 1.5px at 70% 15%, #fff9, transparent), radial-gradient(1px 1px at 85% 40%, #fff7, transparent), radial-gradient(1px 1px at 55% 30%, #fff5, transparent), radial-gradient(1px 1px at 92% 22%, #fff8, transparent), radial-gradient(1px 1px at 5% 45%, #fff6, transparent); }
-  /* El vinilo hace de sol: medio oculto tras el horizonte, con franjas en la parte baja */
-  .sol { position: absolute; left: 50%; top: 308px; width: 500px; transform: translateX(-50%); -webkit-mask-image: linear-gradient(180deg, #000 0 33%, transparent 33% 35%, #000 35% 39%, transparent 39% 41.5%, #000 41.5% 44.5%, transparent 44.5% 47%, #000 47% 49%, transparent 49% 100%); }
-  .suelo { position: absolute; left: 0; right: 0; top: 62%; bottom: 0; perspective: 300px; perspective-origin: 50% 0; overflow: hidden; }
-  .rejilla { position: absolute; left: -100%; right: -100%; top: 0; height: 900px; transform: rotateX(72deg); transform-origin: 50% 0; background-image: linear-gradient(#c084fc 2px, transparent 2px), linear-gradient(90deg, #c084fc 2px, transparent 2px); background-size: 80px 80px; opacity: .5; }
-  .horizonte { position: absolute; left: 0; right: 0; top: 62%; height: 2px; background: linear-gradient(90deg, transparent, #e14fd1, #8b5cf6, #e14fd1, transparent); box-shadow: 0 0 30px 6px #e14fd166; }
-  .bloque { position: absolute; z-index: 5; top: 104px; left: 0; right: 0; text-align: center; }
-  h1 { font-size: 92px; line-height: .95; font-weight: 800; letter-spacing: -.04em; text-transform: uppercase; background: linear-gradient(180deg, #ffffff 0%, #e9d5ff 45%, #c084fc 55%, #e14fd1 100%); -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 4px 24px #e14fd155); }
-  p { margin: 18px auto 0; width: 600px; font-size: 18px; color: #c9bfe6; }
-  .fila { position: absolute; z-index: 6; left: 50%; bottom: 96px; transform: translateX(-50%); width: 640px; display: flex; gap: 10px; }
-  .buscador { flex: 1; border-radius: 12px; border: 1px solid #c084fc88; background: #0a0614cc; color: #a99ccb; }
-  .boton { border-radius: 12px; background: linear-gradient(90deg, #8b5cf6, #e14fd1); box-shadow: 0 0 30px -4px #e14fd1; }
+  @import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;800&display=swap");
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --horizonte: 64%; --sol: min(38vw, 36vh, 420px); --morado: #8b5cf6; --lila: #c4b2ff; --rosa: #e14fd1; }
+  html, body { height: 100%; }
+  body { min-height: 640px; overflow: hidden; position: relative; color: #fff; font-family: "Geist", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+    background: linear-gradient(180deg, #06040d 0%, #120a26 38%, #2b0f4f var(--horizonte), #0a0614 var(--horizonte), #07040f 100%); }
+
+  /* Navegación */
+  .nav { position: absolute; z-index: 20; inset: 0 0 auto 0; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(16px, 5vw, 72px); }
+  .marca { display: flex; align-items: center; gap: 10px; font-size: 18px; letter-spacing: -.02em; }
+  .marca img { width: 30px; height: 30px; }
+  .nav ul { display: flex; gap: 6px; list-style: none; font-size: 14px; }
+  .nav li { padding: 8px 16px; border-radius: 999px; color: #b4a7d6; }
+  .nav li.on { color: #fff; background: linear-gradient(90deg, var(--morado), var(--rosa)); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; border: 1px solid #e14fd166; color: #e9b8ff; }
+  @media (max-width: 760px) { .nav ul { display: none; } }
+
+  /* Estrellas que parpadean */
+  .estrella { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: parpadeo 3s ease-in-out infinite; }
+  @keyframes parpadeo { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
+
+  /* Resplandor detrás del sol */
+  .halo { position: absolute; left: 50%; top: var(--horizonte); width: min(90vw, 1100px); aspect-ratio: 2 / 1; transform: translate(-50%, -100%);
+    background: radial-gradient(ellipse at 50% 100%, #e14fd155 0%, #8b5cf633 30%, transparent 65%); animation: latido 4s ease-in-out infinite; }
+  @keyframes latido { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
+
+  /* El vinilo hace de sol: medio oculto tras el horizonte, sin franjas */
+  /* Asoma el 58 % del disco: se ve la etiqueta con la onda */
+  .sol { position: absolute; left: 50%; top: var(--horizonte); width: var(--sol); aspect-ratio: 1; transform: translate(-50%, -58%); clip-path: inset(0 0 42% 0); }
+  .reflejo { position: absolute; left: 50%; top: var(--horizonte); width: var(--sol); aspect-ratio: 1; transform: translate(-50%, -42%) scaleY(-1);
+    clip-path: inset(0 0 42% 0); opacity: .22; -webkit-mask-image: linear-gradient(180deg, transparent 12%, #000 58%); mask-image: linear-gradient(180deg, transparent 12%, #000 58%); }
+  .disco { transform-origin: 50px 50px; animation: giro 8s linear infinite; }
+  @keyframes giro { to { transform: rotate(360deg); } }
+  .onda rect { transform-box: fill-box; transform-origin: center; animation: onda 1.2s ease-in-out infinite; }
+  @keyframes onda { 0%, 100% { transform: scaleY(.4); } 50% { transform: scaleY(1); } }
+
+  /* Línea del horizonte */
+  .horizonte { position: absolute; z-index: 3; inset: var(--horizonte) 0 auto 0; height: 2px; background: linear-gradient(90deg, transparent, var(--rosa), var(--morado), var(--rosa), transparent);
+    box-shadow: 0 0 30px 6px #e14fd166; animation: latido 4s ease-in-out infinite; }
+
+  /* Suelo de neón que avanza hacia ti */
+  .suelo { position: absolute; inset: var(--horizonte) 0 0 0; perspective: 300px; perspective-origin: 50% 0; overflow: hidden; }
+  .rejilla { position: absolute; left: -100%; right: -100%; top: 0; height: 1000px; transform: rotateX(72deg); transform-origin: 50% 0;
+    background-image: linear-gradient(#c084fc 2px, transparent 2px), linear-gradient(90deg, #c084fc 2px, transparent 2px); background-size: 80px 80px;
+    opacity: .5; animation: avance 1.4s linear infinite; }
+  @keyframes avance { to { background-position: 0 80px, 0 0; } }
+  .niebla { position: absolute; inset: var(--horizonte) 0 auto 0; height: 90px; background: linear-gradient(180deg, #2b0f4f, transparent); z-index: 2; }
+
+  /* Texto */
+  .bloque { position: absolute; z-index: 10; top: clamp(88px, 11vh, 120px); left: 0; right: 0; padding: 0 16px; text-align: center; }
+  h1 { font-size: clamp(44px, 6.4vw, 96px); line-height: .95; font-weight: 800; letter-spacing: -.04em; text-transform: uppercase;
+    background: linear-gradient(180deg, #fff 0%, #e9d5ff 45%, #c084fc 55%, var(--rosa) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 24px #e14fd155); position: relative; }
+  /* Destello que recorre el titular */
+  h1::after { content: "Find your next favorite sound"; position: absolute; inset: 0; white-space: pre-line;
+    background: linear-gradient(100deg, transparent 40%, #ffffffcc 50%, transparent 60%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: destello 5s ease-in-out infinite; }
+  @keyframes destello { 0% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
+  .bloque p { margin: 16px auto 0; max-width: 600px; font-size: clamp(15px, 1.3vw, 18px); color: #c9bfe6; }
+
+  .fila { position: absolute; z-index: 10; left: 50%; bottom: clamp(32px, 9vh, 96px); transform: translateX(-50%); width: min(640px, calc(100% - 32px)); display: flex; gap: 10px; }
+  .buscador { flex: 1; height: 52px; display: flex; align-items: center; padding: 0 18px; border-radius: 12px; border: 1px solid #c084fc88; background: #0a0614cc; color: #a99ccb; font-size: 15px; backdrop-filter: blur(6px); }
+  .boton { height: 52px; padding: 0 30px; display: grid; place-items: center; border-radius: 12px; font-weight: 600; background: linear-gradient(90deg, var(--morado), var(--rosa)); box-shadow: 0 0 30px -4px var(--rosa); animation: brillo 2.6s ease-in-out infinite; }
+  @keyframes brillo { 0%, 100% { box-shadow: 0 0 24px -6px var(--rosa); } 50% { box-shadow: 0 0 40px 0 var(--rosa); } }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 </style></head>
 <body>
-  <div class="estrellas"></div>
-  <img class="sol" src="../marca/vinilo-inicio.svg" alt="">
-  <div class="horizonte"></div>
-  <div class="suelo"><div class="rejilla"></div></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="borde" x1="0" y1="100" x2="100" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#e9b8ff"/></linearGradient>
+      <linearGradient id="brillo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <!-- Vinilo: el disco gira, el brazo no -->
+      <g id="vinilo">
+        <g class="disco">
+          <circle cx="50" cy="50" r="48.5" fill="#0c0a12" stroke="url(#borde)" stroke-width="1.6"/>
+          <g fill="none" stroke="#a78bfa" stroke-width=".35">
+            <circle cx="50" cy="50" r="21" stroke-opacity=".4"/><circle cx="50" cy="50" r="24" stroke-opacity=".2"/><circle cx="50" cy="50" r="27" stroke-opacity=".4"/>
+            <circle cx="50" cy="50" r="30" stroke-opacity=".2"/><circle cx="50" cy="50" r="33" stroke-opacity=".4"/><circle cx="50" cy="50" r="36" stroke-opacity=".2"/>
+            <circle cx="50" cy="50" r="39" stroke-opacity=".4"/><circle cx="50" cy="50" r="42" stroke-opacity=".2"/><circle cx="50" cy="50" r="45" stroke-opacity=".3"/>
+          </g>
+          <path d="M50 50 L50 3 A47 47 0 0 1 83 16.8 Z" fill="url(#brillo)"/>
+          <path d="M50 50 L50 97 A47 47 0 0 1 17 83.2 Z" fill="url(#brillo)" opacity=".6"/>
+          <circle cx="50" cy="50" r="17" fill="url(#borde)"/>
+        </g>
+      </g>
+    </defs>
+  </svg>
+
   <nav class="nav">
     <div class="marca"><img src="../../frontend/public/logo-mark.svg" alt=""><span><b>Mussic</b> Sonnar</span></div>
     <ul><li class="on">Inicio</li><li>Descubrir</li><li>Explorar</li><li>Mi Música</li><li>Favoritos</li></ul>
     <div class="avatar">AR</div>
   </nav>
+
+  <div id="estrellas"></div>
+  <div class="halo"></div>
+
+  <!-- Sol (vinilo) y su reflejo en el suelo -->
+  <svg class="sol" viewBox="0 0 100 100" aria-hidden="true">
+    <use href="#vinilo"/>
+    <g class="onda" fill="#07060b" fill-opacity=".75">
+      <rect x="41" y="46" width="1.6" height="8" rx=".8" style="animation-delay:-.1s"/><rect x="44" y="43" width="1.6" height="14" rx=".8" style="animation-delay:-.4s"/>
+      <rect x="47" y="41" width="1.6" height="18" rx=".8" style="animation-delay:-.2s"/><rect x="50" y="44" width="1.6" height="12" rx=".8" style="animation-delay:-.6s"/>
+      <rect x="53" y="42" width="1.6" height="16" rx=".8" style="animation-delay:-.3s"/><rect x="56" y="45" width="1.6" height="10" rx=".8" style="animation-delay:-.5s"/>
+    </g>
+    <g>
+      <path d="M87 13 L85.5 44 L73.5 63" fill="none" stroke="#e9d5ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="69" y="63.2" width="6.4" height="3.8" rx=".9" fill="#e9d5ff" transform="rotate(-57 72.2 65.1)"/>
+      <circle cx="87" cy="13" r="5.5" fill="#0c0a12" stroke="url(#borde)" stroke-width="1.3"/>
+      <circle cx="87" cy="13" r="2" fill="#e9d5ff"/>
+    </g>
+  </svg>
+  <svg class="reflejo" viewBox="0 0 100 100" aria-hidden="true"><use href="#vinilo"/></svg>
+
+  <div class="suelo"><div class="rejilla"></div></div>
+  <div class="niebla"></div>
+  <div class="horizonte"></div>
+
   <div class="bloque">
     <h1>Find your next<br>favorite sound</h1>
     <p>Artistas, canciones y géneros que probablemente te encanten aunque nunca los hayas escuchado.</p>
@@ -37,4 +129,19 @@
     <div class="buscador">Buscar música, artistas, géneros…</div>
     <div class="boton">Empezar</div>
   </div>
+
+  <script>
+    // Estrellas repartidas en el cielo con parpadeo desfasado
+    const cielo = document.getElementById("estrellas");
+    for (let i = 0; i < 70; i++) {
+      const e = document.createElement("span");
+      e.className = "estrella";
+      e.style.left = Math.random() * 100 + "%";
+      e.style.top = Math.random() * 55 + "%";
+      e.style.animationDelay = (-Math.random() * 3).toFixed(2) + "s";
+      e.style.animationDuration = (2 + Math.random() * 3).toFixed(2) + "s";
+      if (Math.random() < .2) { e.style.width = e.style.height = "3px"; }
+      cielo.appendChild(e);
+    }
+  </script>
 </body></html>
