@@ -81,11 +81,9 @@ export function SynthwaveHero() {
               <rect key={o.x} x={o.x} y={o.y} width="1.6" height={o.h} rx=".8" style={{ animationDelay: `${o.d}s` }} />
             ))}
           </g>
-          {/* Brazo: la aguja se apoya en los surcos de la parte visible del disco */}
-          <path d="M87 13 L86.5 30 L76 41" fill="none" stroke="#e9d5ff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="71.3" y="40.9" width="6.4" height="3.8" rx=".9" fill="#e9d5ff" transform="rotate(-45 74.5 42.8)" />
-          <circle cx="72.4" cy="45.3" r="1.6" fill="#e14fd1" opacity=".45" />
-          <circle cx="72.4" cy="45.3" r=".7" fill="#fff" />
+          {/* Brazo original: la aguja baja hasta la parte inferior derecha del disco */}
+          <path d="M87 13 L85.5 44 L73.5 63" fill="none" stroke="#e9d5ff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="69" y="63.2" width="6.4" height="3.8" rx=".9" fill="#e9d5ff" transform="rotate(-57 72.2 65.1)" />
           <circle cx="87" cy="13" r="5.5" fill="#0c0a12" stroke="url(#sw-borde)" strokeWidth="1.3" />
           <circle cx="87" cy="13" r="2" fill="#e9d5ff" />
         </svg>

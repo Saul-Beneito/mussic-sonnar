@@ -13,7 +13,7 @@
 }
 @media (min-width: 768px) {
   .sw {
-    --sw-sol: min(34vw, 33svh, 380px);
+    --sw-sol: min(34vw, 28svh, 380px);
     min-height: calc(100svh - 4rem);
   }
 }
@@ -40,7 +40,7 @@
   animation: sw-latido 4s ease-in-out infinite;
 }
 
-/* Vinilo-sol: asoma el 58 % por encima del horizonte, y su reflejo en el suelo */
+/* Vinilo-sol: asoma el 72 % por encima del horizonte (se ve la aguja entera), y su reflejo en el suelo */
 .sw-sol,
 .sw-reflejo {
   position: absolute;
@@ -48,15 +48,15 @@
   top: var(--sw-horizonte);
   width: var(--sw-sol);
   aspect-ratio: 1;
-  clip-path: inset(0 0 42% 0);
+  clip-path: inset(0 0 28% 0);
 }
 .sw-sol {
-  transform: translate(-50%, -58%);
+  transform: translate(-50%, -72%);
 }
 .sw-reflejo {
-  transform: translate(-50%, -42%) scaleY(-1);
+  transform: translate(-50%, -28%) scaleY(-1);
   opacity: 0.22;
-  mask-image: linear-gradient(180deg, transparent 12%, #000 58%);
+  mask-image: linear-gradient(180deg, transparent 30%, #000 72%);
 }
 .sw-disco {
   transform-origin: 50px 50px;
