@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Estilo 3 · Synthwave</title>
+<link rel="stylesheet" href="estilos.css">
+<style>
+  body { background: linear-gradient(180deg, #06040d 0%, #120a26 45%, #2b0f4f 62%, #0a0614 62.2%, #0a0614 100%); color: #fff; }
+  .nav { color: #fff; }
+  .nav li { color: #b4a7d6; } .nav li.on { color: #fff; background: linear-gradient(90deg, #8b5cf6, #e14fd1); }
+  .nav .avatar { border: 1px solid #e14fd166; color: #e9b8ff; }
+  .estrellas { position: absolute; inset: 0 0 40% 0; background-image: radial-gradient(1px 1px at 12% 20%, #fff8, transparent), radial-gradient(1px 1px at 30% 50%, #fff6, transparent), radial-gradient(1.5px 1.5px at 70% 15%, #fff9, transparent), radial-gradient(1px 1px at 85% 40%, #fff7, transparent), radial-gradient(1px 1px at 55% 30%, #fff5, transparent), radial-gradient(1px 1px at 92% 22%, #fff8, transparent), radial-gradient(1px 1px at 5% 45%, #fff6, transparent); }
+  /* El vinilo hace de sol: medio oculto tras el horizonte, con franjas en la parte baja */
+  .sol { position: absolute; left: 50%; top: 308px; width: 500px; transform: translateX(-50%); -webkit-mask-image: linear-gradient(180deg, #000 0 33%, transparent 33% 35%, #000 35% 39%, transparent 39% 41.5%, #000 41.5% 44.5%, transparent 44.5% 47%, #000 47% 49%, transparent 49% 100%); }
+  .suelo { position: absolute; left: 0; right: 0; top: 62%; bottom: 0; perspective: 300px; perspective-origin: 50% 0; overflow: hidden; }
+  .rejilla { position: absolute; left: -100%; right: -100%; top: 0; height: 900px; transform: rotateX(72deg); transform-origin: 50% 0; background-image: linear-gradient(#c084fc 2px, transparent 2px), linear-gradient(90deg, #c084fc 2px, transparent 2px); background-size: 80px 80px; opacity: .5; }
+  .horizonte { position: absolute; left: 0; right: 0; top: 62%; height: 2px; background: linear-gradient(90deg, transparent, #e14fd1, #8b5cf6, #e14fd1, transparent); box-shadow: 0 0 30px 6px #e14fd166; }
+  .bloque { position: absolute; z-index: 5; top: 104px; left: 0; right: 0; text-align: center; }
+  h1 { font-size: 92px; line-height: .95; font-weight: 800; letter-spacing: -.04em; text-transform: uppercase; background: linear-gradient(180deg, #ffffff 0%, #e9d5ff 45%, #c084fc 55%, #e14fd1 100%); -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 4px 24px #e14fd155); }
+  p { margin: 18px auto 0; width: 600px; font-size: 18px; color: #c9bfe6; }
+  .fila { position: absolute; z-index: 6; left: 50%; bottom: 96px; transform: translateX(-50%); width: 640px; display: flex; gap: 10px; }
+  .buscador { flex: 1; border-radius: 12px; border: 1px solid #c084fc88; background: #0a0614cc; color: #a99ccb; }
+  .boton { border-radius: 12px; background: linear-gradient(90deg, #8b5cf6, #e14fd1); box-shadow: 0 0 30px -4px #e14fd1; }
+</style></head>
+<body>
+  <div class="estrellas"></div>
+  <img class="sol" src="../marca/vinilo-inicio.svg" alt="">
+  <div class="horizonte"></div>
+  <div class="suelo"><div class="rejilla"></div></div>
+  <nav class="nav">
+    <div class="marca"><img src="../../frontend/public/logo-mark.svg" alt=""><span><b>Mussic</b> Sonnar</span></div>
+    <ul><li class="on">Inicio</li><li>Descubrir</li><li>Explorar</li><li>Mi Música</li><li>Favoritos</li></ul>
+    <div class="avatar">AR</div>
+  </nav>
+  <div class="bloque">
+    <h1>Find your next<br>favorite sound</h1>
+    <p>Artistas, canciones y géneros que probablemente te encanten aunque nunca los hayas escuchado.</p>
+  </div>
+  <div class="fila">
+    <div class="buscador">Buscar música, artistas, géneros…</div>
+    <div class="boton">Empezar</div>
+  </div>
+</body></html>

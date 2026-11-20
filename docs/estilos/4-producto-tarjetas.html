@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Estilo 4 · Producto con tarjetas</title>
+<link rel="stylesheet" href="estilos.css">
+<style>
+  body { background: radial-gradient(ellipse at 72% 45%, #2a1650 0%, #0d0a16 45%, #07060b 75%); color: #f5f4f8; }
+  .nav li { color: #9a98a6; } .nav li.on { color: #b9a3ff; background: #8b5cf61f; }
+  .nav .avatar { border: 1px solid #ffffff22; color: #9a98a6; }
+  .texto { position: absolute; z-index: 5; left: 72px; top: 190px; width: 600px; }
+  .chip { display: inline-flex; gap: 8px; align-items: center; padding: 7px 14px; border-radius: 999px; background: #8b5cf61f; color: #b9a3ff; font-size: 13px; margin-bottom: 24px; }
+  h1 { font-size: 84px; line-height: 1; font-weight: 600; letter-spacing: -.05em; }
+  h1 span { background: linear-gradient(90deg, #8b5cf6, #c4b2ff); -webkit-background-clip: text; color: transparent; }
+  p { margin-top: 22px; width: 500px; font-size: 18px; line-height: 1.55; color: #9a98a6; }
+  .buscador { margin-top: 34px; width: 500px; border-radius: 14px; background: #110f18; border: 1px solid #ffffff14; color: #6f6c7b; }
+  .acciones { margin-top: 18px; display: flex; gap: 18px; align-items: center; font-size: 14px; color: #9a98a6; }
+  .boton { border-radius: 14px; background: #8b5cf6; color: #fff; box-shadow: 0 10px 40px -10px #8b5cf6; }
+  .vinilo { position: absolute; width: 640px; left: 760px; top: 140px; }
+  .tarjeta { position: absolute; z-index: 6; border-radius: 18px; background: #17131fd9; border: 1px solid #ffffff1a; backdrop-filter: blur(14px); box-shadow: 0 24px 60px -20px #000; padding: 14px; }
+  .art { display: flex; gap: 12px; align-items: center; }
+  .portada { width: 48px; height: 48px; border-radius: 12px; }
+  .art b { display: block; font-size: 15px; }
+  .art small { font-size: 12px; color: #9a98a6; }
+  .afinidad { margin-left: 14px; font-size: 12px; font-weight: 600; color: #c4b2ff; background: #8b5cf626; padding: 5px 9px; border-radius: 999px; }
+  .motivo { margin-top: 10px; font-size: 12px; color: #b4b1c0; width: 250px; line-height: 1.45; }
+  .onda { display: flex; gap: 3px; align-items: center; height: 34px; margin-top: 10px; }
+  .onda i { width: 4px; border-radius: 3px; background: linear-gradient(#c4b2ff, #8b5cf6); }
+  .chips { display: flex; gap: 6px; }
+  .chips span { font-size: 12px; padding: 6px 10px; border-radius: 999px; border: 1px solid #8b5cf680; }
+</style></head>
+<body>
+  <nav class="nav">
+    <div class="marca"><img src="../../frontend/public/logo-mark.svg" alt=""><span><b>Mussic</b> <span style="color:#b9a3ff">Sonnar</span></span></div>
+    <ul><li class="on">Inicio</li><li>Descubrir</li><li>Explorar</li><li>Mi Música</li><li>Favoritos</li></ul>
+    <div class="avatar">AR</div>
+  </nav>
+  <div class="texto">
+    <div class="chip">● 37 artistas descubiertos esta semana</div>
+    <h1>Find your next<br>favorite <span>sound</span></h1>
+    <p>Artistas, canciones y géneros que probablemente te encanten aunque nunca los hayas escuchado. Cada recomendación te dice por qué.</p>
+    <div class="buscador">Buscar música, artistas, géneros…<svg class="lupa" viewBox="0 0 24 24" fill="none" stroke="#9a98a6" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+    <div class="acciones"><div class="boton">Empezar</div>Conectar Spotify →</div>
+  </div>
+  <img class="vinilo" src="../marca/vinilo-inicio.svg" alt="">
+  <div class="tarjeta" style="left:690px; top:250px">
+    <div class="art"><div class="portada" style="background:radial-gradient(circle at 40% 40%,#c4b2ff,#5b21b6 60%,#1a1028)"></div><div><b>Luz Violeta</b><small>Indie alternativo · Valencia</small></div><span class="afinidad">94%</span></div>
+    <p class="motivo">Recomendado por tu gusto por el indie alternativo</p>
+  </div>
+  <div class="tarjeta" style="left:1030px; top:575px">
+    <div class="art"><div class="portada" style="background:radial-gradient(circle at 60% 40%,#a78bfa,#3b0764 60%,#120b1f)"></div><div><b>Mar Abierto</b><small>Pop atmosférico · 9.200 oyentes</small></div><span class="afinidad">91%</span></div>
+    <div class="onda"><i style="height:30%"></i><i style="height:60%"></i><i style="height:90%"></i><i style="height:55%"></i><i style="height:100%"></i><i style="height:45%"></i><i style="height:75%"></i><i style="height:35%"></i><i style="height:65%"></i><i style="height:25%"></i><i style="height:80%"></i><i style="height:50%"></i></div>
+  </div>
+  <div class="tarjeta" style="left:780px; top:700px">
+    <div class="chips"><span>Shoegaze</span><span>Post-punk</span><span>Dream pop</span></div>
+  </div>
+</body></html>
