@@ -1,0 +1,311 @@
+import { BadGatewayException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { isGenreTag } from '../recommendations/scoring.js';
+
+// Cliente de la API de Last.fm (solo lectura, con la API key; no usa el shared secret).
+// Guarda las respuestas en memoria un tiempo para no repetir llamadas.
+
+const API = 'https://ws.audioscrobbler.com/2.0/';
+// Imagen genérica (una estrella) que Last.fm devuelve cuando no tiene foto
+const PLACEHOLDER = '2a96cbd8b46e442fc41c2b86b821562f';
+
+export interface ArtistResult {
+  name: string;
+  listeners: number;
+}
+export interface TrackResult {
+  name: string;
+  artist: string;
+  listeners: number;
+}
+export interface AlbumResult {
+  name: string;
+  artist: string;
+  image: string | null;
+}
+export interface SearchResults {
+  artists: ArtistResult[];
+  tracks: TrackResult[];
+  albums: AlbumResult[];
+  genres: string[];
+}
+export interface ArtistInfo {
+  name: string;
+  listeners: number;
+  playcount: number;
+  url: string;
+  bio: string | null;
+  tags: string[];
+  topTracks: { name: string; listeners: number }[];
+  topAlbums: AlbumResult[];
+  similar: { name: string; match: number }[];
+}
+
+type Img = { '#text': string; size: string }[] | undefined;
+type Json = Record<string, any>;
+
+function image(images: Img): string | null {
+  const url = images?.find((i) => i.size === 'extralarge')?.['#text'] || images?.at(-1)?.['#text'];
+  return url && !url.includes(PLACEHOLDER) ? url : null;
+}
+
+// Last.fm a veces devuelve un objeto suelto en vez de una lista cuando solo hay un resultado
+function list<T>(value: T | T[] | undefined): T[] {
+  return value === undefined ? [] : Array.isArray(value) ? value : [value];
+}
+
+// Colaboraciones que Last.fm lista como si fueran un artista ("Extremoduro, Albert Pla", "X feat. Y").
+// Con "feat.", "ft." o "with" siempre lo son. Con coma, "&", " y " o " x " solo se quitan si alguna de las
+// partes ya aparece sola en la misma lista: así "Black Country, New Road" o "Simon & Garfunkel" se quedan.
+const FEAT = /\s(feat\.?|ft\.?|featuring|with)\s/i;
+const JOIN = /\s*(?:,|&|\s\+\s|\sy\s|\sx\s|\sand\s|\/)\s*/i;
+
+export function withoutCollabs(names: string[], alsoKnown: string[] = []): string[] {
+  const known = new Set([...names, ...alsoKnown].map((n) => n.trim().toLowerCase()));
+  return names.filter((name) => {
+    if (FEAT.test(name)) return false;
+    const parts = name.split(JOIN).map((p) => p.trim().toLowerCase()).filter(Boolean);
+    return parts.length < 2 || !parts.some((p) => p !== name.toLowerCase() && known.has(p));
+  });
+}
+
+function cleanBio(html: string | undefined): string | null {
+  if (!html) return null;
+  const text = html
+    .replace(/<a [^>]*>Read more on Last\.fm<\/a>\.?/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > 0 ? text : null;
+}
+
+@Injectable()
+export class LastfmService {
+  private readonly logger = new Logger('Last.fm');
+  private readonly cache = new Map<string, { expires: number; value: unknown }>();
+  private readonly apiKey: string | undefined;
+
+  constructor(config: ConfigService) {
+    this.apiKey = config.get<string>('LASTFM_API_KEY') || undefined;
+  }
+
+  async search(query: string): Promise<SearchResults> {
+    const q = query.trim();
+    if (!q) return { artists: [], tracks: [], albums: [], genres: [] };
+    const [artists, tracks, albums, genres] = await Promise.all([
+      this.call('artist.search', { artist: q, limit: '8' }, 3600),
+      this.call('track.search', { track: q, limit: '8' }, 3600),
+      this.call('album.search', { album: q, limit: '6' }, 3600),
+      this.searchGenres(q),
+    ]);
+    const foundArtists = list<Json>(artists.results?.artistmatches?.artist).map((a) => ({
+      name: a.name as string,
+      listeners: Number(a.listeners) || 0,
+    }));
+    // Quita copias mal escritas o subidas por error ("radıohead", 117 oyentes) cuando hay un resultado
+    // mucho mayor. Un artista emergente buscado por su nombre sigue saliendo: es el primero.
+    const most = Math.max(0, ...foundArtists.map((a) => a.listeners));
+    const solo = new Set(withoutCollabs(foundArtists.map((a) => a.name), [q]));
+    return {
+      artists: foundArtists.filter((a) => a.listeners >= most * 0.01 && solo.has(a.name)),
+      tracks: list<Json>(tracks.results?.trackmatches?.track).map((t) => ({
+        name: t.name,
+        artist: t.artist,
+        listeners: Number(t.listeners) || 0,
+      })),
+      albums: list<Json>(albums.results?.albummatches?.album)
+        .filter((a) => a.name && a.name !== '(null)')
+        .map((a) => ({ name: a.name, artist: a.artist, image: image(a.image) })),
+      // En Last.fm la gente etiqueta a los grupos con su propio nombre: eso no es un género
+      genres: genres.filter((g) => !foundArtists.some((a) => a.name.toLowerCase() === g)),
+    };
+  }
+
+  async artist(name: string): Promise<ArtistInfo> {
+    const params = { artist: name, autocorrect: '1' };
+    const [info, infoEs, tracks, albums, similar] = await Promise.all([
+      this.call('artist.getInfo', params, 86400),
+      this.call('artist.getInfo', { ...params, lang: 'es' }, 86400).catch(() => ({}) as Json),
+      this.call('artist.getTopTracks', { ...params, limit: '10' }, 86400),
+      this.call('artist.getTopAlbums', { ...params, limit: '8' }, 86400),
+      this.call('artist.getSimilar', { ...params, limit: '9' }, 86400),
+    ]);
+    const a = info.artist as Json;
+    return {
+      name: a.name,
+      listeners: Number(a.stats?.listeners) || 0,
+      playcount: Number(a.stats?.playcount) || 0,
+      url: a.url,
+      // Biografía en español si existe; si no, en inglés
+      bio: cleanBio(infoEs.artist?.bio?.summary) ?? cleanBio(a.bio?.summary),
+      // Sin países, décadas ni "seen live"
+      tags: list<Json>(a.tags?.tag).map((t) => t.name as string).filter((t) => isGenreTag(t.toLowerCase())),
+      topTracks: list<Json>(tracks.toptracks?.track).map((t) => ({ name: t.name, listeners: Number(t.listeners) || 0 })),
+      topAlbums: list<Json>(albums.topalbums?.album)
+        .filter((al) => al.name && al.name !== '(null)')
+        .map((al) => ({ name: al.name, artist: a.name, image: image(al.image) })),
+      similar: (() => {
+        const all = list<Json>(similar.similarartists?.artist).map((s) => ({ name: s.name as string, match: Number(s.match) || 0 }));
+        const solo = new Set(withoutCollabs(all.map((s) => s.name), [a.name]));
+        return all.filter((s) => solo.has(s.name));
+      })(),
+    };
+  }
+
+  // ---- Consultas que usa el motor de recomendaciones (todas en caché 24 h) ----
+
+  async similarArtists(name: string, limit = 30): Promise<{ name: string; match: number }[]> {
+    const data = await this.call('artist.getSimilar', { artist: name, autocorrect: '1', limit: String(limit) }, 86400);
+    const all = list<Json>(data.similarartists?.artist).map((a) => ({ name: a.name as string, match: Number(a.match) || 0 }));
+    const solo = new Set(withoutCollabs(all.map((a) => a.name), [name]));
+    return all.filter((a) => solo.has(a.name));
+  }
+
+  async tagTopArtists(tag: string, limit = 40): Promise<string[]> {
+    const data = await this.call('tag.getTopArtists', { tag, limit: String(limit) }, 86400);
+    return this.onlyGenreArtists(withoutCollabs(list<Json>(data.topartists?.artist).map((a) => a.name as string)), tag);
+  }
+
+  // Ficha corta: nombre corregido, oyentes y etiquetas principales
+  async artistBrief(name: string): Promise<{ name: string; listeners: number; tags: string[] }> {
+    const data = await this.call('artist.getInfo', { artist: name, autocorrect: '1' }, 86400);
+    const a = data.artist as Json;
+    return {
+      name: a.name,
+      listeners: Number(a.stats?.listeners) || 0,
+      tags: list<Json>(a.tags?.tag).map((t) => String(t.name).toLowerCase()),
+    };
+  }
+
+  // Ficha de un álbum: canciones, descripción (en español si existe), etiquetas y oyentes
+  async albumInfo(artist: string, album: string) {
+    const params = { artist, album, autocorrect: '1' };
+    const [info, infoEs] = await Promise.all([
+      this.call('album.getInfo', params, 86400),
+      this.call('album.getInfo', { ...params, lang: 'es' }, 86400).catch(() => ({}) as Json),
+    ]);
+    const a = info.album as Json;
+    return {
+      name: a.name as string,
+      artist: a.artist as string,
+      image: image(a.image),
+      listeners: Number(a.listeners) || 0,
+      playcount: Number(a.playcount) || 0,
+      tags: list<Json>(a.tags?.tag)
+        .map((t) => String(t.name))
+        .filter((t) => isGenreTag(t.toLowerCase())),
+      description: cleanBio(infoEs.album?.wiki?.summary) ?? cleanBio(a.wiki?.summary),
+      tracks: list<Json>(a.tracks?.track).map((t) => ({ name: t.name as string, duration: Number(t.duration) || 0 })),
+    };
+  }
+
+  // Canciones parecidas a una canción (como la "radio" de una canción)
+  async similarTracks(artist: string, track: string, limit = 40): Promise<{ name: string; artist: string; match: number }[]> {
+    const data = await this.call('track.getSimilar', { artist, track, autocorrect: '1', limit: String(limit) }, 86400);
+    return list<Json>(data.similartracks?.track)
+      .map((t) => ({ name: t.name as string, artist: (t.artist?.name ?? '') as string, match: Number(t.match) || 0 }))
+      .filter((t) => t.name && t.artist && withoutCollabs([t.artist]).length === 1);
+  }
+
+  async topTracks(name: string, limit = 10): Promise<string[]> {
+    const data = await this.call('artist.getTopTracks', { artist: name, autocorrect: '1', limit: '10' }, 86400);
+    return list<Json>(data.toptracks?.track)
+      .map((t) => t.name as string)
+      .slice(0, limit);
+  }
+
+  async topAlbums(name: string, limit = 3): Promise<AlbumResult[]> {
+    const data = await this.call('artist.getTopAlbums', { artist: name, autocorrect: '1', limit: '8' }, 86400);
+    return list<Json>(data.topalbums?.album)
+      .filter((al) => al.name && al.name !== '(null)')
+      .map((al) => ({ name: al.name as string, artist: name, image: image(al.image) }))
+      .slice(0, limit);
+  }
+
+  async topTrack(name: string): Promise<string | null> {
+    const data = await this.call('artist.getTopTracks', { artist: name, autocorrect: '1', limit: '10' }, 86400);
+    return (list<Json>(data.toptracks?.track)[0]?.name as string | undefined) ?? null;
+  }
+
+  // Etiquetas de un artista con su peso (la principal vale 100)
+  async artistTopTags(name: string): Promise<{ name: string; count: number }[]> {
+    const data = await this.call('artist.getTopTags', { artist: name, autocorrect: '1' }, 86400);
+    return list<Json>(data.toptags?.tag).map((t) => ({ name: String(t.name).toLowerCase(), count: Number(t.count) || 0 }));
+  }
+
+  // Deja solo los artistas que de verdad son de ese género. En Last.fm hay etiquetas puestas en broma
+  // (Justin Bieber y NAV salen arriba en "black metal"), así que se exige:
+  //  1. que el género esté entre sus 5 etiquetas principales con al menos un 40 % del peso de la primera;
+  //  2. en metal, punk y "-core", que tenga además otra etiqueta de esa familia.
+  async onlyGenreArtists(names: string[], tag: string): Promise<string[]> {
+    const t = tag.toLowerCase();
+    const family = /metal|punk|core/.exec(t)?.[0];
+    const ok: boolean[] = names.map(() => false);
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        while (next < names.length) {
+          const i = next++;
+          const tags = (await this.artistTopTags(names[i]).catch(() => [])).filter((x) => isGenreTag(x.name));
+          const idx = tags.findIndex((x) => x.name === t || x.name.includes(t));
+          let pass = idx >= 0 && idx < 5 && tags[idx].count >= 40;
+          if (pass && family) {
+            pass = tags.slice(0, 6).some((x, j) => j !== idx && /metal|punk|core|grind|sludge|djent/.test(x.name));
+          }
+          ok[i] = pass;
+        }
+      }),
+    );
+    return names.filter((_, i) => ok[i]);
+  }
+
+  // Artistas más escuchados de un género para el test (12, ya comprobados). En caché 24 h.
+  async genreArtists(tag: string): Promise<{ artists: string[] }> {
+    const data = await this.call('tag.getTopArtists', { tag, limit: '30' }, 86400);
+    const names = withoutCollabs(list<Json>(data.topartists?.artist).map((a) => a.name as string));
+    return { artists: (await this.onlyGenreArtists(names, tag)).slice(0, 12) };
+  }
+
+  // Last.fm no tiene búsqueda de géneros: se filtra la lista de etiquetas más usadas
+  // y, si el texto exacto es una etiqueta con uso, también se incluye.
+  private async searchGenres(q: string): Promise<string[]> {
+    const lower = q.toLowerCase();
+    const top = await this.call('chart.getTopTags', { limit: '500' }, 86400).catch(() => ({}) as Json);
+    const matches = list<Json>(top.tags?.tag)
+      .map((t) => String(t.name).toLowerCase())
+      .filter((n) => n.includes(lower));
+    if (!matches.includes(lower)) {
+      const exact = await this.call('tag.getInfo', { tag: q }, 86400).catch(() => ({}) as Json);
+      if (Number(exact.tag?.total) > 0 || Number(exact.tag?.reach) > 0) matches.unshift(lower);
+    }
+    return [...new Set(matches)].slice(0, 8);
+  }
+
+  private async call(method: string, params: Record<string, string>, ttlSeconds: number): Promise<Json> {
+    if (!this.apiKey) throw new ServiceUnavailableException('Falta LASTFM_API_KEY en el .env del backend');
+    const url = new URL(API);
+    url.search = new URLSearchParams({ method, ...params, api_key: this.apiKey, format: 'json' }).toString();
+    const cacheKey = `${method}?${new URLSearchParams(params).toString()}`;
+    const hit = this.cache.get(cacheKey);
+    if (hit && hit.expires > Date.now()) return hit.value as Json;
+
+    let data: Json;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'MussicSonnar/0.1' } });
+      data = (await res.json()) as Json;
+    } catch (err) {
+      this.logger.warn(`${method}: ${(err as Error).message}`);
+      throw new BadGatewayException('El servicio de música no responde. Prueba de nuevo en un momento.');
+    }
+    if (data.error) {
+      if (data.error === 6) throw new NotFoundException(method.startsWith('album') ? 'No hemos encontrado ese disco' : 'No hemos encontrado ese artista');
+      this.logger.warn(`${method}: error ${data.error} ${data.message}`);
+      throw new BadGatewayException('No se han podido cargar los datos. Prueba de nuevo en un momento.');
+    }
+    if (this.cache.size > 2000) this.cache.clear();
+    this.cache.set(cacheKey, { expires: Date.now() + ttlSeconds * 1000, value: data });
+    return data;
+  }
+}

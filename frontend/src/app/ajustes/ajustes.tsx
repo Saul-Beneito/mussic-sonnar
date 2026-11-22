@@ -1,15 +1,19 @@
 "use client";
 
-import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { inputClass } from "@/components/ui";
-import { user } from "@/lib/demo-data";
+import { DemoBadge, inputClass } from "@/components/ui";
+import { api } from "@/lib/api-client";
+import type { User } from "@/lib/types";
 
-function Card({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+function Card({ title, description, badge, children }: { title: string; description?: string; badge?: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-      <h2 className="font-semibold">{title}</h2>
+      <div className="flex items-center gap-3">
+        <h2 className="font-semibold">{title}</h2>
+        {badge}
+      </div>
       {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       <div className="mt-5">{children}</div>
     </section>
@@ -34,68 +38,155 @@ function Toggle({ label, defaultOn = false }: { label: string; defaultOn?: boole
   );
 }
 
-export function Ajustes() {
-  const [spotify, setSpotify] = useState(user.spotifyConnected);
-  const [saved, setSaved] = useState(false);
+function Mensaje({ result }: { result: { ok: boolean; text: string } | null }) {
+  if (!result) return null;
+  return (
+    <span role={result.ok ? "status" : "alert"} className={`text-sm ${result.ok ? "text-muted" : "text-red-300"}`}>
+      {result.text}
+    </span>
+  );
+}
+
+const button = "rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-60";
+
+export function Ajustes({ user }: { user: User }) {
+  const router = useRouter();
+  const [profile, setProfile] = useState<{ ok: boolean; text: string } | null>(null);
+  const [password, setPassword] = useState<{ ok: boolean; text: string } | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function run(key: string, fn: () => Promise<void>) {
+    setBusy(key);
+    try {
+      await fn();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function saveProfile(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const name = String(new FormData(e.currentTarget).get("name") ?? "");
+    run("profile", async () => {
+      try {
+        await api("/auth/me", { method: "PATCH", body: { name } });
+        setProfile({ ok: true, text: "Guardado" });
+        router.refresh();
+      } catch (err) {
+        setProfile({ ok: false, text: (err as Error).message });
+      }
+    });
+  }
+
+  function changePassword(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    run("password", async () => {
+      try {
+        await api("/auth/password", { body: { currentPassword: data.get("current"), newPassword: data.get("new") } });
+        form.reset();
+        setPassword({ ok: true, text: "Contraseña cambiada. Se han cerrado tus otras sesiones." });
+      } catch (err) {
+        setPassword({ ok: false, text: (err as Error).message });
+      }
+    });
+  }
+
+  function logout() {
+    run("logout", async () => {
+      await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+      router.push("/");
+      router.refresh();
+    });
+  }
+
+  function deleteAccount(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const pwd = String(new FormData(e.currentTarget).get("password") ?? "");
+    run("delete", async () => {
+      try {
+        await api("/auth/me", { method: "DELETE", body: { password: pwd } });
+        router.push("/");
+        router.refresh();
+      } catch (err) {
+        setDeleteError((err as Error).message);
+      }
+    });
+  }
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card title="Datos de la cuenta">
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSaved(true);
-          }}
-        >
+        <form className="space-y-4" onSubmit={saveProfile}>
           <div>
             <label htmlFor="name" className="mb-1.5 block text-sm">
               Nombre
             </label>
-            <input id="name" defaultValue={user.name} className={inputClass} autoComplete="name" />
+            <input id="name" name="name" defaultValue={user.name ?? ""} maxLength={60} className={inputClass} autoComplete="name" />
           </div>
           <div>
             <label htmlFor="email" className="mb-1.5 block text-sm">
               Email
             </label>
-            <input id="email" type="email" defaultValue={user.email} className={inputClass} autoComplete="email" />
+            <input id="email" type="email" value={user.email ?? ""} readOnly className={`${inputClass} text-muted`} />
           </div>
           <div className="flex items-center gap-4">
-            <button type="submit" className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-strong">
+            <button type="submit" disabled={busy === "profile"} className={button}>
               Guardar cambios
             </button>
-            {saved && <span className="text-sm text-muted">Guardado (solo en el prototipo)</span>}
+            <Mensaje result={profile} />
           </div>
         </form>
       </Card>
 
-      <Card title="Spotify" description="Solo leemos tus artistas y canciones más escuchados. Puedes desconectarlo cuando quieras.">
+      <Card title="Contraseña">
+        <form className="space-y-4" onSubmit={changePassword}>
+          <div>
+            <label htmlFor="current" className="mb-1.5 block text-sm">
+              Contraseña actual
+            </label>
+            <input id="current" name="current" type="password" required autoComplete="current-password" className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="new" className="mb-1.5 block text-sm">
+              Contraseña nueva
+            </label>
+            <input id="new" name="new" type="password" required minLength={8} autoComplete="new-password" className={inputClass} />
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="submit" disabled={busy === "password"} className={button}>
+              Cambiar contraseña
+            </button>
+            <Mensaje result={password} />
+          </div>
+        </form>
+      </Card>
+
+      <Card title="Spotify" badge={<DemoBadge />} description="Solo leeremos tus artistas y canciones más escuchados. La conexión llega en la fase 4.">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className={`h-2.5 w-2.5 rounded-full ${spotify ? "bg-[#1ed760]" : "bg-muted/50"}`} />
-            <span className="text-sm">{spotify ? "Conectado" : "No conectado"}</span>
+            <span className="h-2.5 w-2.5 rounded-full bg-muted/50" />
+            <span className="text-sm">No conectado</span>
           </div>
-          <button
-            type="button"
-            onClick={() => setSpotify(!spotify)}
-            className={`rounded-xl px-5 py-2.5 text-sm font-medium transition ${spotify ? "border border-line hover:border-red-400/60 hover:text-red-300" : "bg-accent text-white hover:bg-accent-strong"}`}
-          >
-            {spotify ? "Desconectar" : "Conectar Spotify"}
+          <button type="button" disabled className="cursor-not-allowed rounded-xl bg-accent/40 px-5 py-2.5 text-sm font-medium text-white/70">
+            Conectar Spotify
           </button>
         </div>
       </Card>
 
-      <Card title="Privacidad">
+      <Card title="Privacidad" badge={<DemoBadge />}>
         <Toggle label="Usar mis favoritos para mejorar las recomendaciones" defaultOn />
         <Toggle label="Mostrar mi perfil musical a mis amigos" />
       </Card>
 
       <Card title="Sesión y cuenta">
         <div className="flex flex-wrap gap-3">
-          <Link href="/login" className="rounded-xl border border-line px-5 py-2.5 text-sm hover:border-accent/60">
+          <button type="button" onClick={logout} disabled={busy === "logout"} className="rounded-xl border border-line px-5 py-2.5 text-sm hover:border-accent/60">
             Cerrar sesión
-          </Link>
+          </button>
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
@@ -106,23 +197,27 @@ export function Ajustes() {
         </div>
         <AnimatePresence>
           {confirmDelete && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <div role="alertdialog" aria-label="Confirmar eliminación" className="mt-4 rounded-xl border border-red-400/40 bg-red-400/5 p-4 text-sm">
-                <p>Se borrarán tu cuenta, tu perfil musical, tus favoritos y la conexión con Spotify. No se puede deshacer.</p>
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+              <form onSubmit={deleteAccount} role="alertdialog" aria-label="Confirmar eliminación" className="mt-4 rounded-xl border border-red-400/40 bg-red-400/5 p-4 text-sm">
+                <p>Se borrarán tu cuenta, tus gustos y tus favoritos. No se puede deshacer.</p>
+                <label htmlFor="delete-password" className="mt-3 mb-1.5 block">
+                  Escribe tu contraseña para confirmar
+                </label>
+                <input id="delete-password" name="password" type="password" required autoComplete="current-password" className={inputClass} />
+                {deleteError && (
+                  <p role="alert" className="mt-2 text-red-300">
+                    {deleteError}
+                  </p>
+                )}
                 <div className="mt-3 flex gap-3">
                   <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-lg border border-line px-4 py-2 hover:border-foreground/40">
                     Cancelar
                   </button>
-                  <Link href="/" className="rounded-lg bg-red-500/80 px-4 py-2 text-white hover:bg-red-500">
-                    Sí, eliminar (prototipo)
-                  </Link>
+                  <button type="submit" disabled={busy === "delete"} className="rounded-lg bg-red-500/80 px-4 py-2 text-white hover:bg-red-500 disabled:opacity-60">
+                    Sí, eliminar mi cuenta
+                  </button>
                 </div>
-              </div>
+              </form>
             </motion.div>
           )}
         </AnimatePresence>

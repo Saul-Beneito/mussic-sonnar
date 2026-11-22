@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 import { CoverArt } from "@/components/cover-art";
 import { ArtistCard, Chip, DemoBadge, SectionTitle } from "@/components/ui";
 import { artists, favorites, formatListeners, getArtist, recommendations } from "@/lib/demo-data";
+import { ArtistaLastfm } from "./artista-lastfm";
 import { BotonFavorito } from "./boton-favorito";
 
 export function generateStaticParams() {
@@ -12,7 +12,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/artista/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  return { title: getArtist(slug)?.name ?? "Artista" };
+  return { title: getArtist(slug)?.name ?? nameFromSlug(slug) };
 }
 
 const soundLabels = [
@@ -22,10 +22,19 @@ const soundLabels = [
   { key: "acousticness", label: "Acústica" },
 ] as const;
 
+// Los artistas DEMO usan un slug ("luz-violeta"); los de Last.fm, su nombre codificado en la URL.
+function nameFromSlug(slug: string) {
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
+}
+
 async function Artista({ params }: { params: PageProps<"/artista/[slug]">["params"] }) {
   const { slug } = await params;
   const artist = getArtist(slug);
-  if (!artist) notFound();
+  if (!artist) return <ArtistaLastfm name={nameFromSlug(slug)} />;
 
   const reason = Object.values(recommendations).flat().find((r) => r.artist === slug)?.reason;
   const similar = artist.similar.map(getArtist).filter((a) => a !== undefined);

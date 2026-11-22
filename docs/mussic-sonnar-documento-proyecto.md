@@ -2,7 +2,7 @@
 
 Versión editable con diagrama: https://claude.ai/artifact/Rs2kNXYeD77vBCHyasPt7i
 Mockup: https://canva.link/oljdtql08t52i7b
-Última actualización: 2026-11-19
+Última actualización: 2026-11-22
 
 ## Estado actual y decisiones
 
@@ -14,13 +14,15 @@ Mockup: https://canva.link/oljdtql08t52i7b
 - **Despliegue: aplazado.** Se decidirá más adelante. La idea inicial es alojarlo en un ordenador propio y dar acceso a los amigos con Tailscale, pero no está decidido.
 - **Ya disponible:** Node.js y PostgreSQL instalados, cuenta de GitHub.
 - **Pendiente:**
-  - Clave de API de Last.fm (solicitada, a la espera). No hace falta hasta la Fase 2.
+  - Cuenta SMTP para los emails de recuperación (`SMTP_USER` y `SMTP_PASSWORD` en `backend/.env`). Mientras falte, el enlace sale en la consola del backend.
   - Confirmar los pesos de los tres modos de recomendación.
 - **Hecho:** prueba de cobertura de ReccoBeats con 20 artistas emergentes (2026-11-17): 20/20 con perfil de sonido. Segunda prueba con 48 artistas muy pequeños: 65 % con perfil útil. Ver "Prueba de ReccoBeats".
 - **Fase 0 terminada (2026-11-19):** ver "Fase 0: qué hay montado".
 - **Repositorio:** https://github.com/Saul-Beneito/mussic-sonnar (privado, rama `main`).
 - **Fase 1 terminada (2026-11-19):** ver "Fase 1: prototipo visual".
-- **Siguiente paso:** Fase 2 (cuentas y funciones básicas). Necesita la clave de Last.fm y una cuenta SMTP para los emails.
+- **Fase 2 terminada (2026-11-22):** ver "Fase 2: qué hay montado". Clave de Last.fm configurada.
+- **Fase 3 empezada (2026-11-22):** primera versión de las recomendaciones reales con Last.fm y usuarios invitados. Ver "Invitados y recomendaciones".
+- **Siguiente paso:** terminar la Fase 3: perfiles de sonido con ReccoBeats (criterio "similitud musical" y pregunta de energía del test) y confirmar los pesos.
 
 ## Idea y objetivo
 
@@ -179,19 +181,19 @@ PostgreSQL        Servicio de email     APIs musicales
 | Frontend | Next.js, React, TypeScript, Tailwind CSS, Framer Motion | Local (`localhost:3000`) |
 | Backend | Node.js, NestJS, TypeScript, API REST | Local (`localhost:4000`) |
 | Base de datos | PostgreSQL + Prisma ORM | PostgreSQL instalado en local (`localhost:5432`) |
-| Autenticación | Propia en NestJS: JWT en cookies seguras, argon2, emails de recuperación | Dentro del backend |
+| Autenticación | Propia en NestJS: sesiones guardadas en PostgreSQL con cookie httpOnly, contraseñas con scrypt, emails de recuperación | Dentro del backend |
 
 Frontend y backend se arrancan con `npm run dev`; PostgreSQL funciona como servicio del sistema. Sin Docker.
 
-**Autenticación:** crear cuenta, iniciar y cerrar sesión, recuperar y restablecer contraseña, mantener la sesión, gestionar los datos de la cuenta. Las páginas privadas se protegen en el backend (guards de NestJS) y en el frontend (middleware de Next.js).
+**Autenticación:** crear cuenta, iniciar y cerrar sesión, recuperar y restablecer contraseña, mantener la sesión, gestionar los datos de la cuenta. Las rutas privadas se protegen en el backend (guard de NestJS); en el frontend, las páginas privadas muestran un aviso para iniciar sesión.
 
 **Coste de esta decisión:** separar frontend y backend escala mejor, pero supone más trabajo que una app solo con Next.js (dos proyectos, dos despliegues, login propio).
 
 ## Privacidad y seguridad
 
 Necesario desde el principio, aunque el público sea pequeño:
-- Contraseñas cifradas con argon2 o bcrypt.
-- Sesiones con tokens en cookies seguras (httpOnly, Secure, SameSite).
+- Contraseñas con scrypt (incluido en Node, sal aleatoria por usuario).
+- Sesiones con tokens en cookies seguras (httpOnly, SameSite=Lax; Secure en producción). En la base de datos solo se guarda el hash del token.
 - Sin contraseñas de Spotify; tokens OAuth cifrados; solo los permisos necesarios.
 - Desconectar Spotify y eliminar la cuenta con todos sus datos.
 - Secretos solo en variables de entorno (`.env` fuera de GitHub).
@@ -233,7 +235,7 @@ Todas las pantallas con datos inventados, marcados con la etiqueta DEMO (`fronte
 
 | Ruta | Pantalla | Notas |
 |---|---|---|
-| `/` | Inicio | Titular, buscador, botón Empezar y "Cómo funciona" (Spotify, gustos manuales, descubrir) |
+| `/` | Inicio | Titular, botones "Elegir mis gustos" (lleva al test, Fase 2) y "Conectar Spotify" con su explicación, enlaces "Registrarse / Ya tengo cuenta" y "Cómo funciona" |
 | `/descubrir` | Descubrir | Pestañas de los 3 modos (por defecto Descubrimiento, como dice este documento; el mockup marcaba Parecidos), % de afinidad, motivo de cada recomendación, descubrimiento del día y canciones nuevas |
 | `/explorar`, `/explorar/[genero]` | Explorar | 6 géneros del mockup, artistas emergentes y página por género |
 | `/mi-musica` | Mi Música | Perfil, estadísticas, editor de gustos manuales, artistas favoritos y evolución de gustos |
@@ -248,6 +250,70 @@ Todas las pantallas con datos inventados, marcados con la etiqueta DEMO (`fronte
 - **Imágenes:** las fotos del mockup son de Canva y su licencia no permite usarlas fuera del diseño. Se sustituyen por portadas abstractas generadas (resplandor morado, anillos de sonar y ondas) hasta tener imágenes reales de Last.fm o Spotify.
 - **Animaciones:** aparición suave con CSS, pestañas y menú con Motion (antes Framer Motion). Se desactivan si el sistema pide reducir movimiento.
 
+## Fase 2: qué hay montado
+
+Las cuentas, los gustos y los favoritos ya se guardan en PostgreSQL. La búsqueda y las páginas de artista usan datos reales de Last.fm. Descubrir y Explorar siguen con datos DEMO hasta la Fase 3.
+
+- **Base de datos (migración `cuentas_gustos_favoritos`):** tablas `sessions`, `password_resets`, `tastes` (gustos de referencia: artista, canción o género) y `favorites` (artista, canción o álbum). Al borrar un usuario se borra todo lo suyo.
+- **Cuentas (`/auth`):** registro, login, logout, `GET/PATCH/DELETE /auth/me`, cambiar contraseña, pedir enlace (`/auth/forgot`) y restablecer (`/auth/reset`). Sesión de 30 días que se alarga sola con el uso. El enlace de recuperación caduca en 1 hora, sirve una vez y cierra todas las sesiones.
+- **Límite de peticiones:** 300 por minuto en general; 10 por minuto en login, registro y contraseña; 5 por minuto para pedir enlaces.
+- **Validación:** esquemas de Zod en cada ruta, con mensajes en español.
+- **Last.fm (`/music/search`, `/music/artist`):** busca artistas, canciones, álbumes y géneros, y da la ficha de un artista (biografía en español si existe, etiquetas, canciones, álbumes y similares). Respuestas guardadas en memoria (1 h las búsquedas, 24 h las fichas). Se filtran copias mal escritas de artistas y las etiquetas que son el nombre del grupo.
+- **Gustos y favoritos (`/me/tastes`, `/me/favorites`):** no se duplican aunque se escriban con otras mayúsculas.
+- **Test de gustos (`/test`), sin cuenta:** 4 pasos: géneros (82 etiquetas de Last.fm, ordenadas de más a menos popular según cuánta gente las usa; los nombres en español se traducen a la etiqueta que mejor funciona: Hardcore → "hardcore punk", Afro pop → "afrobeats", Música tradicional → "folklore", Música de videojuegos → "video game music"), artistas (en grupos: "De flamenco", "De salsa"… con los más escuchados de cada género elegido y, por cada artista que marcas, "Parecidos a X" con sus similares; sin repetir entre grupos; también se pueden buscar), canciones (opcional) y preferencias: tipo de recomendación (parecidos / un poco de todo / sorpréndeme), conocidos o emergentes (30 / 60 / 90) y energía (tranquila / de todo / con energía). Sin cuenta, las respuestas se guardan en el navegador (`localStorage`); al registrarse o entrar se suben solas con `POST /me/import` y se borran del navegador. Las preferencias se guardan en `users.preferences` (migración `preferencias_test`) para el algoritmo de la Fase 3.
+- **Frontend:** `/api/*` se reenvía al backend (rewrite de Next), así la cookie es de `localhost:3000`. Cabecera con las iniciales del usuario o "Entrar". Nueva página `/restablecer`.
+- **Tests:** unitarios (contraseñas, tokens) y e2e del recorrido completo: registro, gustos, favoritos, cerrar sesión, volver a entrar y restablecer contraseña.
+
+| Ruta | Qué hace ahora |
+|---|---|
+| `/test` | Test de gustos sin cuenta. El botón "Elegir mis gustos" del inicio lleva aquí. Al terminar se guarda en el perfil (también de invitado) y lleva a las recomendaciones |
+| `/descubrir` | Recomendaciones reales en los tres modos (ver "Invitados y recomendaciones") |
+| `/registro`, `/login`, `/recuperar`, `/restablecer` | Conectadas al backend. Tras entrar vuelven a la página de origen (`?next=`) |
+| `/mi-musica` | Perfil y recuento real; editor de gustos que busca en Last.fm (artistas, canciones y géneros); artistas favoritos. La evolución de gustos sigue DEMO (Fase 5) |
+| `/buscar` | Resultados de Last.fm con corazón para favoritos y "+" para añadir géneros a los gustos |
+| `/artista/[nombre]` | Ficha de Last.fm con favoritos y gustos. Los slugs de los artistas DEMO siguen mostrando su página de prueba |
+| `/favoritos` | Artistas, canciones y álbumes guardados, con opción de quitarlos |
+| `/ajustes` | Nombre, cambiar contraseña, cerrar sesión y eliminar cuenta (pide la contraseña). Spotify y privacidad siguen DEMO |
+
+## Invitados y recomendaciones
+
+**Usuario invitado automático.** Quien entra sin sesión recibe una cuenta de invitado (sin email ni contraseña) antes de que se pinte la página (`frontend/src/proxy.ts` llama a `POST /auth/guest`; no se crean para robots ni para precargas). Así puede hacer el test, guardar gustos y favoritos y ver recomendaciones sin registrarse.
+- Todo se guarda en PostgreSQL ligado a la cookie de ese navegador (`users.is_guest`, migración `usuarios_invitados`). Si borra las cookies o cambia de dispositivo, lo pierde.
+- **Recordatorio:** la cabecera muestra "Invitado · Crear cuenta", y Descubrir, Mi Música, Favoritos, Ajustes y el final del test muestran un aviso: crear una cuenta o iniciar sesión para no perder los gustos y que las recomendaciones se vayan actualizando.
+- **Crear cuenta siendo invitado:** la misma cuenta pasa a ser normal y conserva todo.
+- **Iniciar sesión siendo invitado:** gustos y favoritos del invitado se añaden a la cuenta (sin duplicar), sus preferencias también si la cuenta no tenía, y el invitado se borra.
+- Un invitado no puede cambiar contraseña ni eliminar cuenta (no tiene). Los invitados sin sesión válida con más de 45 días se borran solos.
+
+**Recomendaciones (`GET /me/recommendations`, primera versión).**
+1. Semillas: hasta 10 artistas y hasta 5 géneros. La base son tus gustos (test y Mi Música); los me gusta solo suman un poco: como mucho 3 artistas y 2 canciones, para que un corazón no cambie todas las recomendaciones. Hasta 6 canciones semilla.
+2. Candidatos: 40 artistas similares de cada semilla (Last.fm), los 40 más escuchados de cada género y los artistas de las canciones parecidas a tus canciones semilla. Para "Fuera de mi zona", también los de los dos estilos vecinos más frecuentes entre los candidatos que no están en tu perfil.
+3. Se piden oyentes y etiquetas de los 60 mejores candidatos y se puntúan con los pesos de la tabla de los tres modos. "Similitud musical" usa por ahora la similitud de Last.fm (ReccoBeats queda pendiente). La preferencia de emergentes del test multiplica el peso de "descubrimiento" (×1, ×1,5 o ×2).
+4. Reglas: no recomienda lo que está en tus gustos (lo que tiene me gusta sí puede seguir saliendo, con el corazón lleno); "Parecidos" exige relación clara; "Fuera de mi zona" solo artistas con algún estilo que no está en tu perfil; como mucho 4 recomendaciones por cada artista semilla (variedad); nada por debajo de 20 puntos.
+5. Cada recomendación lleva su motivo ("Se parece a Slowdive, encaja con tu gusto por el shoegaze, es un artista emergente (20 mil oyentes)") y el % de afinidad. Se guarda 30 minutos por usuario; cambia en cuanto cambian sus gustos.
+- **Descubrir se divide en secciones** (con un índice fijo arriba):
+  - **Artistas para ti:** 18 por modo, con las pestañas de los tres modos.
+  - **Canciones para ti (20):** como mucho la mitad son canciones parecidas a tus canciones (`track.getSimilar` de Last.fm, repartidas por turnos, como mucho 2 del mismo artista); el resto, las más escuchadas de los artistas recomendados. "(Edit)", "- Remastered" y similares cuentan como la misma canción. Se descartan las canciones parecidas con un parecido muy bajo en Last.fm (menos de 0,03, salían con un 5 % de afinidad). Se reúnen el doble de candidatas y se comprueba en Deezer cuáles tienen fragmento de 30 s: primero van las que se pueden escuchar y solo se completa con las que no si faltan (con el botón ▶ apagado desde el principio). Muchas canciones de grupos muy pequeños no están en Deezer.
+  - **Álbumes para ti (12):** el disco más escuchado de los primeros artistas recomendados, con portada.
+  - **Descubrimiento del día:** el primer emergente del modo Descubrimiento.
+- **Al dar me gusta** la página no se recarga y lo que te gusta se queda donde está. Justo debajo aparece un recuadro "Porque te gusta…" con 3 cosas del mismo tipo (`GET /music/more-like`): canción → 3 canciones parecidas (con ▶ y corazón); artista → 3 artistas similares; álbum → 3 álbumes parecidos (el disco más escuchado de los 3 artistas más parecidos, porque Last.fm no compara discos). Siempre de artistas distintos y que no estén ya en tus gustos o favoritos. Funciona en Descubrir, Buscar y las fichas de artista y álbum (también desde el corazón de la cabecera). Las recomendaciones generales se actualizan la próxima vez que entras.
+- **Artistas de un género comprobados:** en Last.fm hay etiquetas puestas en broma (Justin Bieber y NAV salían primero en "black metal", The Weeknd en "dubstep"). Un artista solo cuenta como de un género (test y recomendaciones) si ese género está entre sus 5 etiquetas principales con al menos un 40 % del peso de la primera (`artist.getTopTags`); en metal, punk y "-core", además debe tener otra etiqueta de esa familia.
+- Se filtran etiquetas que no son estilos (décadas, países, "seen live"...) y colaboraciones que Last.fm lista como artista ("Extremoduro, Albert Pla", "X feat. Y"); los grupos con coma o "&" en el nombre se mantienen.
+- La pregunta de energía del test se guarda, pero todavía no se usa: necesita los perfiles de sonido de ReccoBeats.
+
+**Ficha de álbum (`/album/[artista]/[disco]`, `GET /music/album`).** Se entra pulsando la portada o el título de cualquier álbum (Descubrir, Buscar, ficha del artista y Favoritos).
+- Canciones (Last.fm) con su duración (Deezer, más fiable) y las 3 más escuchadas del artista marcadas como "Popular"; cada una con corazón.
+- Descripción: la de Last.fm (en español si existe; casi siempre está en inglés). Si no hay, una frase con los datos reales: año, estilos y sello.
+- Curiosidades, todas sacadas de datos (nada inventado): fecha de salida y sello (Deezer), número de canciones y duración, canción más larga, su canción más escuchada y en qué puesto está entre las del artista, si es su disco más escuchado, oyentes y reproducciones, y cómo se suele describir (etiquetas).
+- El disco de Deezer solo se usa si coinciden artista y título. Se guarda 24 horas.
+
+**Fragmentos de 30 segundos.** Cada canción (ficha de álbum, Descubrir, ficha de artista, Buscar y Favoritos) tiene un botón para escuchar un fragmento. `GET /music/preview?artist=&track=` busca la canción en Deezer y redirige al mp3 solo si coinciden artista y título (sin contar "(Edit)", "- Remastered", tildes...); si no, 404 y el botón se apaga. El enlace de Deezer caduca a los ~15 minutos, así que se guarda 10. Hay un único reproductor en la web: al empezar otra canción se para la anterior; un anillo muestra el avance. En una prueba con 20 canciones recomendadas, 16 tenían fragmento (las demás tenían el título escrito de otra forma en Last.fm).
+
+**Límite de Deezer.** Deezer solo permite unas 50 peticiones cada 5 segundos; si se pasan, responde "Quota limit exceeded". Una página como Descubrir pide más de 40 fotos de golpe, y antes ese error se guardaba como "no hay foto" una semana (por eso faltaban muchas). Ahora todas las llamadas (fotos, fragmentos y álbumes) pasan por `DeezerClient`: como mucho 45 peticiones cada 5 s (las demás esperan en cola), reintenta si Deezer corta y nunca guarda un error como "no hay datos". Si Deezer no responde, `/music/artist-image` da 503 y la web reintenta la foto una vez a los 3 s. Prueba: 93 fotos pedidas a la vez → 93 correctas, la más lenta en 5 s.
+
+**El audio y las fotos pasan por nuestro backend.** Antes `/music/preview` y `/music/artist-image` redirigían a los servidores de Deezer (`dzcdn.net`), y la protección contra rastreo de Firefox o los bloqueadores podían impedir que sonaran las canciones o cargaran las fotos. Ahora el backend descarga el mp3 o la imagen y se la pasa al navegador, que solo habla con nuestra web. El audio admite peticiones por trozos (Range), como piden los navegadores; si el enlace de Deezer ha caducado, se pide uno nuevo. Descubrir espera hasta 60 s a las recomendaciones (la primera vez, con la caché vacía, pueden tardar más de 15 s).
+
+**Fotos de artistas y textos.** Last.fm ya no da fotos de artistas (devuelve una estrella genérica), así que se buscan en la API pública de Deezer (gratis, sin clave): `GET /music/artist-image?name=` redirige a la foto o da 404, y la web pone entonces la portada generada. Solo se acepta la foto si el nombre coincide exactamente (sin tildes ni mayúsculas), para no enseñar la de otro artista; se guarda una semana en memoria. En la web ya no se menciona Last.fm (ni en textos, ni en errores, ni en el pie). Si la web se hace pública, revisar las condiciones de uso de Last.fm y Deezer sobre atribución.
+
 ## Servicios y credenciales
 
 | Servicio | Para qué | Variable de entorno | Fase | Estado |
@@ -255,10 +321,10 @@ Todas las pantallas con datos inventados, marcados con la etiqueta DEMO (`fronte
 | GitHub | Guardar el código ([Saul-Beneito/mussic-sonnar](https://github.com/Saul-Beneito/mussic-sonnar), privado) | — | 0 | Listo |
 | Node.js | Ejecutar frontend y backend | — | 0 | Instalado |
 | PostgreSQL local | Base de datos (usuario `mussic`, base `mussic_sonnar`) | `DATABASE_URL` | 0 | Listo |
-| Last.fm | Datos y similitud de artistas | `LASTFM_API_KEY` | 2 | Solicitada |
-| Email por SMTP (p. ej. una cuenta de Gmail con contraseña de aplicación, gratis) | Recuperar contraseña | `SMTP_USER`, `SMTP_PASSWORD` | 2 | Pendiente |
+| Last.fm | Datos y similitud de artistas | `LASTFM_API_KEY` | 2 | Listo |
+| Email por SMTP (p. ej. una cuenta de Gmail con contraseña de aplicación, gratis) | Recuperar contraseña | `SMTP_USER`, `SMTP_PASSWORD` | 2 | Pendiente (sin él, el enlace sale en la consola del backend) |
 | ReccoBeats | Perfiles de sonido | Según su documentación | 3 | Pendiente de prueba |
 | Spotify for Developers | Conectar la cuenta del usuario | `SPOTIFY_CLIENT_ID`, `SPOTIFY_REDIRECT_URI` | 4 | Pendiente (requiere Premium) |
 | Despliegue (servidor, acceso remoto) | Que los amigos usen la web | — | Más adelante | Aplazado |
 
-Secretos propios del backend, generados al azar: `JWT_SECRET` (sesiones) y `TOKEN_ENCRYPTION_KEY` (cifrar tokens de Spotify).
+Secreto propio del backend, generado al azar: `TOKEN_ENCRYPTION_KEY` (cifrar tokens de Spotify, Fase 4). Las sesiones no necesitan secreto: son tokens aleatorios guardados en la base de datos.

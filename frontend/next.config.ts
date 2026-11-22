@@ -1,7 +1,18 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // El navegador llama a /api/... y Next lo reenvía al backend: así la cookie de sesión es del mismo
+  // origen que la web (localhost:3000) y no hace falta CORS.
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/:path*` }];
+  },
+  // Portadas de álbum (Last.fm y Deezer)
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "lastfm-img.freetls.fastly.net" },
+      { protocol: "https", hostname: "cdn-images.dzcdn.net" },
+    ],
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

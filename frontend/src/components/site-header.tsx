@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
+import type { User } from "@/lib/types";
+import { stopPreview } from "./boton-preview";
 import { Logo } from "./logo";
 
 export { Logo };
@@ -19,12 +22,44 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 }
 
-export function SiteHeader() {
+function initials(user: User) {
+  const source = user.name?.trim() || user.email || "?";
+  const parts = source.split(/[\s@._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (user.name ? (parts[1]?.[0] ?? "") : "")).toUpperCase() || "?";
+}
+
+export function SiteHeader({ user }: { user: User | null }) {
   const pathname = usePathname();
+  const tried = useRef(false);
+
+  // Al cambiar de página se para el fragmento de canción que esté sonando
+  useEffect(() => {
+    stopPreview();
+  }, [pathname]);
+
+  // El invitado se crea normalmente en src/proxy.ts antes de pintar la página. Esto cubre el caso
+  // raro de una cookie caducada: crea el invitado y recarga (como mucho una vez por minuto).
+  useEffect(() => {
+    if (user || tried.current) return;
+    tried.current = true;
+    try {
+      const last = Number(sessionStorage.getItem("ms-guest-retry") ?? 0);
+      if (Date.now() - last < 60_000) return;
+      sessionStorage.setItem("ms-guest-retry", String(Date.now()));
+    } catch {
+      return;
+    }
+    fetch("/api/auth/guest", { method: "POST", credentials: "same-origin" })
+      .then((res) => {
+        if (res.ok) window.location.reload();
+      })
+      .catch(() => undefined);
+  }, [user]);
+
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-line bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr]">
           <Logo />
           <nav className="hidden items-center gap-1 md:flex" aria-label="Principal">
             {navItems.map((item) => {
@@ -48,13 +83,33 @@ export function SiteHeader() {
               );
             })}
           </nav>
-          <Link
-            href="/ajustes"
-            aria-label="Ajustes de cuenta"
-            className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-medium transition-colors ${isActive(pathname, "/ajustes") ? "border-accent text-accent-soft" : "border-line text-muted hover:border-accent/60 hover:text-foreground"}`}
-          >
-            AR
-          </Link>
+          {user?.isGuest ? (
+            <div className="flex items-center gap-2 md:justify-self-end">
+              <span className="hidden text-xs text-muted sm:inline">Invitado</span>
+              <Link
+                href="/registro"
+                className="rounded-full border border-accent/60 px-4 py-1.5 text-sm text-accent-soft transition-colors hover:bg-accent/15 hover:text-foreground"
+              >
+                Crear cuenta
+              </Link>
+            </div>
+          ) : user ? (
+            <Link
+              href="/ajustes"
+              aria-label={`Ajustes de la cuenta de ${user.name ?? user.email}`}
+              title={user.name ?? user.email ?? undefined}
+              className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-medium transition-colors md:justify-self-end ${isActive(pathname, "/ajustes") ? "border-accent text-accent-soft" : "border-line text-muted hover:border-accent/60 hover:text-foreground"}`}
+            >
+              {initials(user)}
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="rounded-full border border-accent/60 px-4 py-1.5 text-sm text-accent-soft transition-colors hover:bg-accent/15 hover:text-foreground md:justify-self-end"
+            >
+              Entrar
+            </Link>
+          )}
         </div>
       </header>
 

@@ -1,0 +1,101 @@
+// Tipos de las respuestas del backend.
+
+export interface User {
+  id: string;
+  email: string | null;
+  name: string | null;
+  isGuest: boolean;
+  createdAt: string;
+}
+
+export type Mode = "parecidos" | "descubrimiento" | "fuera";
+
+export interface Recommendation {
+  name: string;
+  listeners: number;
+  tags: string[];
+  score: number;
+  reason: string;
+  emerging: boolean;
+}
+
+export interface RecommendationsResult {
+  empty: boolean;
+  profile: { artists: number; tracks: number; genres: number; likes: number };
+  defaultMode: Mode;
+  modes: Record<Mode, Recommendation[]>;
+  tracks: { name: string; artist: string; score: number; reason: string; playable?: boolean }[];
+  albums: { name: string; artist: string; image: string | null; reason: string }[];
+}
+
+export type TasteKind = "ARTIST" | "TRACK" | "GENRE";
+export type FavoriteKind = "ARTIST" | "TRACK" | "ALBUM";
+
+export interface SavedItem<K extends string = string> {
+  id: string;
+  kind: K;
+  name: string;
+  artistName: string | null;
+  createdAt: string;
+}
+export type Taste = SavedItem<TasteKind>;
+export type Favorite = SavedItem<FavoriteKind>;
+
+export interface AlbumResult {
+  name: string;
+  artist: string;
+  image: string | null;
+}
+
+export interface SearchResults {
+  artists: { name: string; listeners: number }[];
+  tracks: { name: string; artist: string; listeners: number }[];
+  albums: AlbumResult[];
+  genres: string[];
+}
+
+export interface ArtistInfo {
+  name: string;
+  listeners: number;
+  playcount: number;
+  url: string;
+  bio: string | null;
+  tags: string[];
+  topTracks: { name: string; listeners: number }[];
+  topAlbums: AlbumResult[];
+  similar: { name: string; match: number }[];
+}
+
+// Enlace a la página de un artista de Last.fm (los artistas DEMO usan su slug)
+export function artistHref(name: string) {
+  return `/artista/${encodeURIComponent(name)}`;
+}
+
+// Enlace a la ficha de un álbum
+export function albumHref(artist: string, name: string) {
+  return `/album/${encodeURIComponent(artist)}/${encodeURIComponent(name)}`;
+}
+
+export interface AlbumPage {
+  name: string;
+  artist: string;
+  image: string | null;
+  description: string | null;
+  releaseDate: string | null;
+  label: string | null;
+  tags: string[];
+  tracks: { name: string; duration: number; popular: boolean }[];
+  facts: string[];
+}
+
+// Misma normalización que el backend, para saber si algo ya está guardado
+export function itemKey(name: string, artistName?: string | null) {
+  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+  return artistName ? `${norm(artistName)}::${norm(name)}` : norm(name);
+}
+
+export function formatCount(n: number) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(".", ",")} M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)} mil`;
+  return String(n);
+}

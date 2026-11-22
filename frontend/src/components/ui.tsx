@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ArtistImage } from "./artist-image";
 import { CoverArt } from "./cover-art";
 import { getArtist, type Artist } from "@/lib/demo-data";
+import { artistHref } from "@/lib/types";
 
 export function DemoBadge({ className = "" }: { className?: string }) {
   return (
@@ -15,12 +17,22 @@ export function DemoBadge({ className = "" }: { className?: string }) {
   );
 }
 
-export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  children,
+  demo = true,
+}: {
+  title: string;
+  subtitle?: string;
+  children?: ReactNode;
+  demo?: boolean;
+}) {
   return (
     <header className="pt-10 pb-6 sm:pt-14">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
-        <DemoBadge />
+        {demo && <DemoBadge />}
       </div>
       {subtitle && <p className="mt-3 max-w-xl text-muted">{subtitle}</p>}
       {children}
@@ -63,7 +75,7 @@ export function ArtistCard({ artist, subtitle, score }: { artist: Artist; subtit
       </div>
       <div className="p-4">
         <h3 className="text-lg font-semibold tracking-tight">{artist.name}</h3>
-        <p className="mt-1 line-clamp-2 text-sm text-muted">{subtitle ?? "Artista"}</p>
+        <p className="mt-1 line-clamp-3 text-sm text-muted">{subtitle ?? "Artista"}</p>
       </div>
     </Link>
   );
@@ -105,3 +117,40 @@ export function ButtonLink({ href, children, variant = "primary" }: { href: stri
 
 export const inputClass =
   "w-full rounded-xl border border-line bg-surface/80 px-4 py-3 text-sm text-foreground placeholder:text-muted/70 outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/30";
+
+// Tarjeta de un artista real (de Last.fm): portada generada a partir del nombre.
+export function ArtistTile({ name, subtitle, action, badge }: { name: string; subtitle?: string; action?: ReactNode; badge?: string }) {
+  return (
+    <div className="group relative overflow-hidden rounded-2xl border border-line bg-surface transition duration-300 hover:-translate-y-1 hover:border-accent/50 hover:shadow-[0_12px_40px_-12px] hover:shadow-accent/40">
+      <Link href={artistHref(name)} className="block">
+        <div className="relative aspect-[4/3] overflow-hidden">
+          <ArtistImage name={name} className="h-full w-full transition duration-500 group-hover:scale-105" />
+          {badge && (
+            <span className="absolute top-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-accent-soft backdrop-blur">{badge}</span>
+          )}
+        </div>
+        <div className="p-4 pr-12">
+          <h3 className="truncate text-lg font-semibold tracking-tight">{name}</h3>
+          <p className="mt-1 line-clamp-3 text-sm text-muted">{subtitle ?? "Artista"}</p>
+        </div>
+      </Link>
+      {action && <div className="absolute right-3 bottom-3">{action}</div>}
+    </div>
+  );
+}
+
+// Aviso para las páginas que necesitan una cuenta.
+export function LoginPrompt({ text, next, extra }: { text: string; next: string; extra?: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-6 sm:p-8">
+      <p className="max-w-lg text-foreground/90">{text}</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <ButtonLink href={`/login?next=${encodeURIComponent(next)}`}>Iniciar sesión</ButtonLink>
+        <ButtonLink href={`/registro?next=${encodeURIComponent(next)}`} variant="ghost">
+          Crear cuenta
+        </ButtonLink>
+      </div>
+      {extra}
+    </div>
+  );
+}

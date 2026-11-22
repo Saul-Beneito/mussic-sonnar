@@ -1,20 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { BotonGuardar } from "@/components/boton-guardar";
+import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { Tabs } from "@/components/tabs";
-import { ArtistCard } from "@/components/ui";
-import { getArtist, modes, recommendations, type Mode } from "@/lib/demo-data";
+import { ArtistTile } from "@/components/ui";
+import type { Mode, Recommendation } from "@/lib/types";
 
-export function Recomendaciones() {
-  // "Descubrimiento" es el modo por defecto (documento del proyecto)
-  const [mode, setMode] = useState<Mode>("descubrimiento");
+const modes: { id: Mode; label: string; description: string }[] = [
+  { id: "parecidos", label: "Parecidos", description: "Artistas muy cercanos a lo que ya te gusta." },
+  { id: "descubrimiento", label: "Descubrimiento", description: "Equilibrio entre tus gustos y artistas menos conocidos." },
+  { id: "fuera", label: "Fuera de mi zona", description: "Estilos vecinos que todavía no están en tu perfil." },
+];
+
+export function Recomendaciones({
+  data,
+  defaultMode,
+  favoriteIds,
+  title,
+}: {
+  data: Record<Mode, Recommendation[]>;
+  defaultMode: Mode;
+  favoriteIds: Record<string, string>;
+  title: string;
+}) {
+  const [mode, setMode] = useState<Mode>(defaultMode);
   const current = modes.find((m) => m.id === mode)!;
+  const list = data[mode];
 
   return (
-    <section>
+    <div>
+      {/* El modo va encima del título: decide qué artistas salen debajo */}
       <Tabs label="Modo de recomendación" tabs={modes} value={mode} onChange={setMode} />
-      <p className="mt-4 text-sm text-muted">{current.description}</p>
+      <h2 className="mt-6 text-2xl font-semibold tracking-tight">{title}</h2>
+      <p className="mt-1 text-sm text-muted">{current.description}</p>
       <AnimatePresence mode="wait">
         <motion.div
           key={mode}
@@ -25,12 +45,21 @@ export function Recomendaciones() {
           transition={{ duration: 0.25 }}
           className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
         >
-          {recommendations[mode].map((rec) => {
-            const artist = getArtist(rec.artist)!;
-            return <ArtistCard key={rec.artist} artist={artist} subtitle={rec.reason} score={rec.score} />;
-          })}
+          {list.length === 0 && <p className="text-muted">No hay recomendaciones en este modo todavía. Añade más artistas o géneros a tus gustos.</p>}
+          {list.map((rec) => (
+          <Fragment key={rec.name}>
+            <ArtistTile
+              key={rec.name}
+              name={rec.name}
+              subtitle={rec.reason}
+              badge={`${rec.score}% afinidad`}
+              action={<BotonGuardar list="favorites" kind="ARTIST" name={rec.name} savedId={favoriteIds[rec.name.toLowerCase()] ?? null} loggedIn size="sm" />}
+            />
+            <SugerenciasTras kind="ARTIST" name={rec.name} />
+          </Fragment>
+          ))}
         </motion.div>
       </AnimatePresence>
-    </section>
+    </div>
   );
 }

@@ -1,0 +1,153 @@
+import { Test } from '@nestjs/testing';
+import { BadRequestException, INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
+import { AppModule } from './../src/app.module.js';
+import { newToken, sha256 } from './../src/auth/crypto.js';
+import { PrismaService } from './../src/prisma/prisma.service.js';
+
+// Recorrido completo de la Fase 2 contra la base de datos real (PostgreSQL en marcha y .env).
+// No llama a Last.fm. Borra el usuario de prueba al terminar.
+describe('Cuentas, gustos y favoritos (e2e)', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  const email = `e2e-${Date.now()}@example.com`;
+  const password = 'clave-segura-1';
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(
+      new StandardSchemaValidationPipe({ exceptionFactory: (issues) => new BadRequestException(issues[0]?.message) }),
+    );
+    await app.init();
+    prisma = app.get(PrismaService);
+  });
+
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { email } });
+    await app.close();
+  });
+
+  const cookieFrom = (res: request.Response) => {
+    const set = res.headers['set-cookie'] as unknown as string[];
+    return set.find((c) => c.startsWith('ms_session='))!.split(';')[0];
+  };
+
+  it('registro → gustos y favoritos → cerrar sesión → volver a entrar → siguen ahí', async () => {
+    const server = app.getHttpServer();
+
+    const reg = await request(server).post('/auth/register').send({ name: 'E2E', email, password }).expect(201);
+    expect(reg.headers['set-cookie']?.[0]).toMatch(/HttpOnly/);
+    let cookie = cookieFrom(reg);
+
+    await request(server).post('/auth/register').send({ email, password }).expect(409);
+
+    await request(server).post('/me/tastes').set('Cookie', cookie).send({ kind: 'GENRE', name: 'Shoegaze' }).expect(201);
+    await request(server)
+      .post('/me/favorites')
+      .set('Cookie', cookie)
+      .send({ kind: 'TRACK', name: 'Creep', artistName: 'Radiohead' })
+      .expect(201);
+    // El mismo favorito escrito distinto no se duplica
+    await request(server)
+      .post('/me/favorites')
+      .set('Cookie', cookie)
+      .send({ kind: 'TRACK', name: 'creep ', artistName: 'RADIOHEAD' })
+      .expect(201);
+
+    await request(server).post('/auth/logout').set('Cookie', cookie).expect(204);
+    await request(server).get('/me/favorites').set('Cookie', cookie).expect(401);
+
+    await request(server).post('/auth/login').send({ email, password: 'otra-clave' }).expect(401);
+    cookie = cookieFrom(await request(server).post('/auth/login').send({ email: email.toUpperCase(), password }).expect(200));
+
+    const favs = await request(server).get('/me/favorites').set('Cookie', cookie).expect(200);
+    expect(favs.body.items).toHaveLength(1);
+    const tastes = await request(server).get('/me/tastes').set('Cookie', cookie).expect(200);
+    expect(tastes.body.items[0]).toMatchObject({ kind: 'GENRE', name: 'shoegaze' });
+  });
+
+  it('sube el test de gustos hecho sin cuenta, sin duplicar lo que ya había', async () => {
+    const server = app.getHttpServer();
+    const cookie = cookieFrom(await request(server).post('/auth/login').send({ email, password }).expect(200));
+    const res = await request(server)
+      .post('/me/import')
+      .set('Cookie', cookie)
+      .send({
+        tastes: [
+          { kind: 'GENRE', name: 'shoegaze' }, // ya estaba guardado
+          { kind: 'ARTIST', name: 'Slowdive' },
+          { kind: 'TRACK', name: 'Alison', artistName: 'Slowdive' },
+        ],
+        preferences: { mode: 'descubrimiento', emerging: 60, energy: 'calma' },
+      })
+      .expect(201);
+    expect(res.body.imported).toBe(2);
+    const prefs = await request(server).get('/me/preferences').set('Cookie', cookie).expect(200);
+    expect(prefs.body.preferences).toEqual({ mode: 'descubrimiento', emerging: 60, energy: 'calma' });
+    await request(server).post('/me/import').send({ tastes: [] }).expect(401);
+  });
+
+  it('invitado: guarda gustos sin cuenta y al registrarse conserva todo', async () => {
+    const server = app.getHttpServer();
+    const guestEmail = `e2e-invitado-${Date.now()}@example.com`;
+    const guest = await request(server).post('/auth/guest').expect(200);
+    expect(guest.body.user).toMatchObject({ isGuest: true, email: null });
+    const cookie = cookieFrom(guest);
+
+    // Con sesión no crea otro invitado
+    const again = await request(server).post('/auth/guest').set('Cookie', cookie).expect(200);
+    expect(again.body.user.id).toBe(guest.body.user.id);
+
+    await request(server).post('/me/tastes').set('Cookie', cookie).send({ kind: 'ARTIST', name: 'Slowdive' }).expect(201);
+    // Un invitado no tiene contraseña que cambiar
+    await request(server).post('/auth/password').set('Cookie', cookie).send({ currentPassword: 'x', newPassword: 'clave-nueva-9' }).expect(403);
+
+    const reg = await request(server).post('/auth/register').set('Cookie', cookie).send({ email: guestEmail, password }).expect(201);
+    expect(reg.body.user).toMatchObject({ id: guest.body.user.id, isGuest: false, email: guestEmail });
+    const tastes = await request(server).get('/me/tastes').set('Cookie', cookie).expect(200);
+    expect(tastes.body.items.map((t: { name: string }) => t.name)).toEqual(['Slowdive']);
+    await prisma.user.deleteMany({ where: { email: guestEmail } });
+  });
+
+  it('invitado que inicia sesión: lo guardado se pasa a su cuenta y el invitado desaparece', async () => {
+    const server = app.getHttpServer();
+    const guest = await request(server).post('/auth/guest').expect(200);
+    const guestCookie = cookieFrom(guest);
+    await request(server).post('/me/favorites').set('Cookie', guestCookie).send({ kind: 'ARTIST', name: 'Lush' }).expect(201);
+
+    const login = await request(server).post('/auth/login').set('Cookie', guestCookie).send({ email, password }).expect(200);
+    const cookie = cookieFrom(login);
+    const favs = await request(server).get('/me/favorites').set('Cookie', cookie).expect(200);
+    expect(favs.body.items.map((f: { name: string }) => f.name)).toContain('Lush');
+    expect(await prisma.user.findUnique({ where: { id: guest.body.user.id } })).toBeNull();
+  });
+
+  it('valida los datos con mensajes legibles', async () => {
+    const res = await request(app.getHttpServer()).post('/auth/register').send({ email: 'x@example.com', password: '123' }).expect(400);
+    expect(res.body.message).toBe('La contraseña debe tener al menos 8 caracteres');
+  });
+
+  it('restablecer contraseña: el enlace sirve una sola vez y cierra las sesiones', async () => {
+    const server = app.getHttpServer();
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const oldCookie = cookieFrom(await request(server).post('/auth/login').send({ email, password }).expect(200));
+
+    // Pedir el enlace responde igual exista o no el email
+    await request(server).post('/auth/forgot').send({ email }).expect(204);
+    await request(server).post('/auth/forgot').send({ email: 'nadie@example.com' }).expect(204);
+
+    // El token real solo va por email; aquí se crea uno conocido directamente en la base de datos
+    const token = newToken();
+    await prisma.passwordReset.create({
+      data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 60_000) },
+    });
+    await request(server).post('/auth/reset').send({ token, password: 'clave-nueva-2' }).expect(204);
+    await request(server).post('/auth/reset').send({ token, password: 'clave-nueva-3' }).expect(401);
+
+    await request(server).get('/auth/me').set('Cookie', oldCookie).expect(401);
+    await request(server).post('/auth/login').send({ email, password }).expect(401);
+    await request(server).post('/auth/login').send({ email, password: 'clave-nueva-2' }).expect(200);
+  });
+});

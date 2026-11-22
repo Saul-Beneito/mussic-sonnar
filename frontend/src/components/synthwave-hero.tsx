@@ -110,28 +110,60 @@ export function SynthwaveHero() {
         </p>
       </div>
 
-      {/* Buscador y botones sobre el suelo */}
+      {/* Dos caminos para empezar, sobre el suelo */}
       <div className="absolute inset-x-0 bottom-[clamp(20px,5svh,56px)] z-10 px-4">
-        <form action="/buscar" role="search" className="mx-auto flex w-full max-w-[640px] gap-2.5">
-          <label htmlFor="q" className="sr-only">
-            Buscar música
-          </label>
-          <input
-            id="q"
-            name="q"
-            type="search"
-            placeholder="Buscar música, artistas, géneros..."
-            className="h-13 min-w-0 flex-1 rounded-xl border border-[#c084fc88] bg-[#0a0614cc] px-4 text-[15px] text-foreground placeholder:text-[#a99ccb] outline-none backdrop-blur focus:border-[#e14fd1] focus:ring-2 focus:ring-[#e14fd1]/30"
-          />
-          <Link href="/descubrir" className="sw-boton grid h-13 shrink-0 place-items-center rounded-xl px-6 font-semibold text-white md:px-8">
-            Empezar
+        <div className="mx-auto flex w-full max-w-[600px] items-start justify-center gap-3 sm:gap-5">
+          <div className="flex flex-1 flex-col items-center text-center">
+            <Link
+              href="/test"
+              className="sw-boton inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-white shadow-[0_0_24px_#e14fd155] transition hover:scale-[1.03] sm:text-base"
+            >
+              Elegir mis gustos
+            </Link>
+            <p className="mt-2.5 max-w-[240px] text-xs leading-snug text-[#c9bfe6] [text-shadow:0_1px_8px_#07060b] sm:text-[13px]">
+              Un test rápido con tus géneros, artistas y canciones favoritos. Sin cuenta y sin Spotify.
+            </p>
+          </div>
+
+          <div className="flex flex-1 flex-col items-center text-center">
+            <Link
+              href="/ajustes"
+              className="inline-flex h-12 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0614cc] px-3 text-[13px] sm:gap-2 sm:px-4 font-semibold text-white ring-1 ring-[#1db954]/70 backdrop-blur transition hover:scale-[1.03] hover:bg-[#1db954]/20 sm:text-base"
+            >
+              <svg viewBox="0 0 24 24" className="size-5 shrink-0" aria-hidden="true">
+                <circle cx="12" cy="12" r="12" fill="#1db954" />
+                <path
+                  d="M6.5 9.3c3.7-1.1 7.8-.8 11 1M7 12.4c3-.9 6.4-.6 9 .9M7.6 15.3c2.4-.6 4.9-.4 7 .8"
+                  fill="none"
+                  stroke="#07060b"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+              Conectar Spotify
+            </Link>
+            <p className="mt-2.5 max-w-[240px] text-xs leading-snug text-[#c9bfe6] [text-shadow:0_1px_8px_#07060b] sm:text-[13px]">
+              Recomendaciones a partir de lo que ya escuchas.
+            </p>
+          </div>
+        </div>
+        <nav aria-label="Cuenta" className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-1 text-sm">
+          <Link
+            href="/registro"
+            className="justify-self-end rounded-full px-3 py-1.5 font-medium text-[#e9d5ff] underline decoration-[#c084fc88] underline-offset-4 transition hover:bg-white/10 hover:text-white hover:decoration-[#e14fd1]"
+          >
+            Registrarse
           </Link>
-        </form>
-        <p className="mt-3 text-center text-sm">
-          <Link href="/login" className="text-[#c9bfe6] hover:text-white">
+          <span className="text-[#a99ccb]" aria-hidden="true">
+            /
+          </span>
+          <Link
+            href="/login"
+            className="justify-self-start rounded-full px-3 py-1.5 font-medium text-[#e9d5ff] underline decoration-[#c084fc88] underline-offset-4 transition hover:bg-white/10 hover:text-white hover:decoration-[#e14fd1]"
+          >
             Ya tengo cuenta
           </Link>
-        </p>
+        </nav>
       </div>
     </section>
   );

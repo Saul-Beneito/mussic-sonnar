@@ -100,6 +100,8 @@
   transform-origin: 50% 0;
   background-image: linear-gradient(#c084fc 2px, transparent 2px), linear-gradient(90deg, #c084fc 2px, transparent 2px);
   background-size: 80px 80px;
+  /* Una línea vertical pasa justo por el centro: el suelo queda simétrico */
+  background-position: 0 0, calc(50% + 39px) 0;
   opacity: 0.5;
   animation: sw-avance 1.4s linear infinite;
 }
@@ -147,7 +149,7 @@
   50% { transform: scaleY(1); }
 }
 @keyframes sw-avance {
-  to { background-position: 0 80px, 0 0; }
+  to { background-position: 0 80px, calc(50% + 39px) 0; }
 }
 @keyframes sw-brillo {
   0%, 100% { box-shadow: 0 0 24px -6px var(--sw-rosa); }

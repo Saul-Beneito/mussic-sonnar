@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
+import { BotonGuardar } from "@/components/boton-guardar";
+import { BotonPreview } from "@/components/boton-preview";
 import { CoverArt } from "@/components/cover-art";
 import { Tabs } from "@/components/tabs";
-import { ArtistCard, TrackRow } from "@/components/ui";
-import { favorites, formatDuration, getArtist } from "@/lib/demo-data";
+import { ArtistTile } from "@/components/ui";
+import { albumHref, artistHref, type Favorite } from "@/lib/types";
 
 type Tab = "artistas" | "canciones" | "albumes";
 
@@ -16,44 +18,85 @@ const tabs: { id: Tab; label: string }[] = [
   { id: "albumes", label: "Álbumes" },
 ];
 
-export function ListaFavoritos() {
+function Vacio({ text }: { text: string }) {
+  return (
+    <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+      {text}{" "}
+      <Link href="/buscar" className="text-accent-soft hover:underline">
+        Buscar música
+      </Link>
+    </p>
+  );
+}
+
+export function ListaFavoritos({ items }: { items: Favorite[] }) {
   const [tab, setTab] = useState<Tab>("artistas");
+  const artists = items.filter((f) => f.kind === "ARTIST");
+  const tracks = items.filter((f) => f.kind === "TRACK");
+  const albums = items.filter((f) => f.kind === "ALBUM");
+
   return (
     <>
-      <Tabs label="Tipo de favorito" tabs={tabs} value={tab} onChange={setTab} />
+      <Tabs label="Tipo de favorito" tabs={tabs.map((t) => ({ ...t, label: `${t.label} (${{ artistas: artists, canciones: tracks, albumes: albums }[t.id].length})` }))} value={tab} onChange={setTab} />
       <motion.div key={tab} role="tabpanel" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="mt-6">
-        {tab === "artistas" && (
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {favorites.artists.map((slug) => (
-              <ArtistCard key={slug} artist={getArtist(slug)!} />
-            ))}
-          </div>
-        )}
-        {tab === "canciones" && (
-          <ol>
-            {favorites.tracks.map((t, i) => (
-              <TrackRow key={t.title} index={i + 1} title={t.title} artistSlug={t.artist} album={t.album} duration={formatDuration(t.durationSec)} />
-            ))}
-          </ol>
-        )}
-        {tab === "albumes" && (
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {favorites.albums.map((al) => {
-              const a = getArtist(al.artist)!;
-              return (
-                <div key={al.title}>
-                  <div className="overflow-hidden rounded-2xl border border-line">
-                    <CoverArt seed={al.title} hue={a.hue} className="aspect-square w-full" />
+        {tab === "artistas" &&
+          (artists.length === 0 ? (
+            <Vacio text="Aún no tienes artistas favoritos." />
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {artists.map((f) => (
+                <ArtistTile key={f.id} name={f.name} action={<BotonGuardar list="favorites" kind="ARTIST" name={f.name} savedId={f.id} loggedIn size="sm" />} />
+              ))}
+            </div>
+          ))}
+        {tab === "canciones" &&
+          (tracks.length === 0 ? (
+            <Vacio text="Aún no tienes canciones favoritas." />
+          ) : (
+            <ol>
+              {tracks.map((f, i) => (
+                <li key={f.id} className="flex items-center gap-4 rounded-xl px-3 py-3 transition-colors hover:bg-surface">
+                  <span className="w-5 text-right text-sm text-muted tabular-nums">{i + 1}</span>
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg">
+                    <CoverArt seed={`${f.artistName}${f.name}`} className="h-full w-full" />
                   </div>
-                  <p className="mt-3 font-medium">{al.title}</p>
-                  <Link href={`/artista/${a.slug}`} className="text-sm text-muted hover:text-accent-soft">
-                    {a.name} · {al.year}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{f.name}</p>
+                    <Link href={artistHref(f.artistName!)} className="truncate text-sm text-muted hover:text-accent-soft">
+                      {f.artistName}
+                    </Link>
+                  </div>
+                  <BotonPreview artist={f.artistName!} track={f.name} />
+                  <BotonGuardar list="favorites" kind="TRACK" name={f.name} artistName={f.artistName!} savedId={f.id} loggedIn size="sm" />
+                </li>
+              ))}
+            </ol>
+          ))}
+        {tab === "albumes" &&
+          (albums.length === 0 ? (
+            <Vacio text="Aún no tienes álbumes favoritos." />
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {albums.map((f) => (
+                <div key={f.id} className="relative">
+                  <Link href={albumHref(f.artistName!, f.name)} className="block overflow-hidden rounded-2xl border border-line transition hover:border-accent/60 hover:opacity-90">
+                    <CoverArt seed={`${f.artistName}${f.name}`} className="aspect-square w-full" />
                   </Link>
+                  <div className="mt-3 flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Link href={albumHref(f.artistName!, f.name)} className="block truncate font-medium hover:text-accent-soft">
+                        {f.name}
+                      </Link>
+                      <Link href={artistHref(f.artistName!)} className="text-sm text-muted hover:text-accent-soft">
+                        {f.artistName}
+                      </Link>
+                    </div>
+                    <BotonGuardar list="favorites" kind="ALBUM" name={f.name} artistName={f.artistName!} savedId={f.id} loggedIn size="sm" />
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
+              ))}
+            </div>
+          ))}
       </motion.div>
     </>
   );

@@ -5,7 +5,7 @@ import { SynthwaveHero } from "@/components/synthwave-hero";
 
 const steps = [
   { n: "01", title: "Conecta Spotify", text: "Leemos tus artistas y canciones más escuchados. Nada más.", href: "/ajustes", cta: "Conectar" },
-  { n: "02", title: "O elige tus gustos", text: "Busca artistas y géneros de referencia, sin necesidad de Spotify.", href: "/mi-musica", cta: "Elegir gustos" },
+  { n: "02", title: "O haz el test de gustos", text: "Géneros, artistas y canciones que te gustan, sin Spotify y sin necesidad de cuenta.", href: "/test", cta: "Hacer el test" },
   { n: "03", title: "Descubre", text: "Recomendaciones explicadas, con prioridad a artistas emergentes.", href: "/descubrir", cta: "Ver recomendaciones" },
 ];
 
