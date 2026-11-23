@@ -94,3 +94,10 @@ body {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* "No me gusta": la fila o la tarjeta se atenúa (el botón lleva data-nomegusta="true") */
+li:has([data-nomegusta="true"]),
+[data-tarjeta]:has([data-nomegusta="true"]) {
+  opacity: 0.45;
+  transition: opacity 0.3s;
+}

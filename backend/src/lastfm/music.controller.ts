@@ -11,6 +11,7 @@ import { PreviewsService } from '../images/previews.service.js';
 import { z } from 'zod';
 import { LastfmService } from './lastfm.service.js';
 import { moreLike } from '../recommendations/more-like.js';
+import { trackKey } from '../recommendations/scoring.js';
 
 const SearchQuery = z.object({ q: z.string().trim().max(100).default('') });
 const TagQuery = z.object({ tag: z.string().trim().min(1).max(60) });
@@ -74,14 +75,28 @@ export class MusicController {
     const token = readCookie(req, SESSION_COOKIE);
     const user = token ? await this.auth.userForSession(token) : null;
     let known: string[] = [];
+    let dislikedKeys = new Set<string>();
     if (user) {
-      const [tastes, favorites] = await Promise.all([
+      const [tastes, favorites, dislikes] = await Promise.all([
         this.prisma.taste.findMany({ where: { userId: user.id, kind: { not: 'GENRE' } }, select: { name: true, artistName: true, kind: true } }),
         this.prisma.favorite.findMany({ where: { userId: user.id, kind: 'ARTIST' }, select: { name: true } }),
+        this.prisma.dislike.findMany({ where: { userId: user.id }, select: { name: true, artistName: true, kind: true } }),
       ]);
-      known = [...tastes.map((t) => (t.kind === 'ARTIST' ? t.name : (t.artistName ?? ''))), ...favorites.map((f) => f.name)].filter(Boolean);
+      // Tampoco se sugieren artistas, canciones ni álbumes que no le gustan
+      known = [
+        ...tastes.map((t) => (t.kind === 'ARTIST' ? t.name : (t.artistName ?? ''))),
+        ...favorites.map((f) => f.name),
+        ...dislikes.filter((d) => d.kind === 'ARTIST').map((d) => d.name),
+      ].filter(Boolean);
+      dislikedKeys = new Set(dislikes.filter((d) => d.kind !== 'ARTIST').map((d) => `${d.kind}|${trackKey(d.artistName ?? '', d.name)}`));
     }
-    return moreLike(this.lastfm, query.kind, query.artist, query.name, known, query.count);
+    const result = await moreLike(this.lastfm, query.kind, query.artist, query.name, known, query.count + 3);
+    const ok = (kind: string, artist: string, name: string) => !dislikedKeys.has(`${kind}|${trackKey(artist, name)}`);
+    return {
+      tracks: result.tracks?.filter((t) => ok('TRACK', t.artist, t.name)).slice(0, query.count),
+      artists: result.artists?.slice(0, query.count),
+      albums: result.albums?.filter((a) => ok('ALBUM', a.artist, a.name)).slice(0, query.count),
+    };
   }
 
   @Get('album')

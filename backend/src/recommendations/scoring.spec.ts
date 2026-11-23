@@ -109,3 +109,15 @@ describe('trackKey', () => {
     expect(trackKey('Radiohead', 'Creep [Remastered]')).toBe(trackKey('Radiohead', 'Creep'));
   });
 });
+
+describe('no me gusta', () => {
+  it('lo muy parecido a algo que no te gusta baja en la clasificación', () => {
+    const a = cand('Parecido a lo que no te gusta', 50_000, ['shoegaze'], [['Slowdive', 0.8]], ['shoegaze']);
+    const b = cand('Otro', 50_000, ['shoegaze'], [['Slowdive', 0.7]], ['shoegaze']);
+    expect(rank([a, b], { ...options, mode: 'descubrimiento' })[0].name).toBe('Parecido a lo que no te gusta');
+    a.penalty = 0.9;
+    const after = rank([a, b], { ...options, mode: 'descubrimiento' });
+    expect(after[0].name).toBe('Otro');
+    expect(after.find((r) => r.name === 'Parecido a lo que no te gusta')!.score).toBeLessThan(after[0].score);
+  });
+});

@@ -156,7 +156,41 @@ export class MeController {
       update: {},
       select: fields,
     });
+    // Me gusta y no me gusta no pueden convivir: si no te gustaba, deja de constar
+    await this.prisma.dislike.deleteMany({ where: { userId: user.id, kind: body.kind, key } });
     return { item };
+  }
+
+  // "No me gusta": no se recomienda y sus parecidos bajan en las recomendaciones
+  @Get('dislikes')
+  async dislikes(@CurrentUser() user: PublicUser) {
+    const items = await this.prisma.dislike.findMany({ where: { userId: user.id }, select: fields, orderBy: { createdAt: 'desc' } });
+    return { items };
+  }
+
+  @Post('dislikes')
+  async addDislike(@CurrentUser() user: PublicUser, @Body({ schema: FavoriteSchema }) body: z.infer<typeof FavoriteSchema>) {
+    if ((await this.prisma.dislike.count({ where: { userId: user.id } })) >= MAX_FAVORITES) {
+      throw new BadRequestException(`Puedes marcar hasta ${MAX_FAVORITES} cosas que no te gustan`);
+    }
+    const artistName = body.kind === 'ARTIST' ? null : body.artistName!;
+    const key = itemKey(body.name, artistName);
+    const item = await this.prisma.dislike.upsert({
+      where: { userId_kind_key: { userId: user.id, kind: body.kind, key } },
+      create: { userId: user.id, kind: body.kind, name: body.name, artistName, key },
+      update: {},
+      select: fields,
+    });
+    // Si estaba en favoritos, se quita
+    await this.prisma.favorite.deleteMany({ where: { userId: user.id, kind: body.kind, key } });
+    return { item };
+  }
+
+  @Delete('dislikes/:id')
+  @HttpCode(204)
+  async removeDislike(@CurrentUser() user: PublicUser, @Param('id', { schema: Id }) id: string) {
+    const { count } = await this.prisma.dislike.deleteMany({ where: { id, userId: user.id } });
+    if (count === 0) throw new NotFoundException('Ese no me gusta no existe');
   }
 
   @Delete('favorites/:id')

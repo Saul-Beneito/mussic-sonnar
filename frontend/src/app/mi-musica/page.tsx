@@ -104,7 +104,7 @@ async function Contenido() {
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {favoriteArtists.slice(0, 8).map((f) => (
-              <ArtistTile key={f.id} name={f.name} action={<BotonGuardar list="favorites" kind="ARTIST" name={f.name} savedId={f.id} loggedIn size="sm" />} />
+              <ArtistTile key={f.id} name={f.name} action={<BotonGuardar list="favorites" noMeGusta={false} kind="ARTIST" name={f.name} savedId={f.id} loggedIn size="sm" />} />
             ))}
           </div>
         )}

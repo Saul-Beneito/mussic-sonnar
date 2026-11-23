@@ -13,6 +13,8 @@ export interface Candidate {
   // Géneros de tu perfil (o vecinos, en "fuera") en cuyo top aparece
   genreHits: string[];
   neighborHits: string[];
+  // De 0 a 1: cuánto se parece a algo que te ha dicho "no me gusta" (baja la puntuación)
+  penalty?: number;
 }
 
 export interface Recommendation {
@@ -77,7 +79,9 @@ export function rank(
       const musical = Math.max(0, ...c.links.map((l) => l.match));
       const related = clamp(c.links.length / 3);
       const discovery = discoveryScore(c.listeners);
-      const score = (w.genre * genre + w.musical * musical + w.related * related + w.discovery * discovery) / total;
+      const raw = (w.genre * genre + w.musical * musical + w.related * related + w.discovery * discovery) / total;
+      // Muy parecido a algo que no te gusta: hasta un 60 % menos
+      const score = raw * (1 - 0.6 * Math.min(1, c.penalty ?? 0));
       return { c, score, shared, novelTags, musical };
     })
     // Fuera de "fuera de mi zona", solo lo relacionado con tus artistas o tus géneros;

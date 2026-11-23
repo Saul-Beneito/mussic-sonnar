@@ -45,7 +45,7 @@ export function ListaFavoritos({ items }: { items: Favorite[] }) {
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {artists.map((f) => (
-                <ArtistTile key={f.id} name={f.name} action={<BotonGuardar list="favorites" kind="ARTIST" name={f.name} savedId={f.id} loggedIn size="sm" />} />
+                <ArtistTile key={f.id} name={f.name} action={<BotonGuardar list="favorites" noMeGusta={false} kind="ARTIST" name={f.name} savedId={f.id} loggedIn size="sm" />} />
               ))}
             </div>
           ))}
@@ -67,7 +67,7 @@ export function ListaFavoritos({ items }: { items: Favorite[] }) {
                     </Link>
                   </div>
                   <BotonPreview artist={f.artistName!} track={f.name} />
-                  <BotonGuardar list="favorites" kind="TRACK" name={f.name} artistName={f.artistName!} savedId={f.id} loggedIn size="sm" />
+                  <BotonGuardar list="favorites" noMeGusta={false} kind="TRACK" name={f.name} artistName={f.artistName!} savedId={f.id} loggedIn size="sm" />
                 </li>
               ))}
             </ol>
@@ -91,7 +91,7 @@ export function ListaFavoritos({ items }: { items: Favorite[] }) {
                         {f.artistName}
                       </Link>
                     </div>
-                    <BotonGuardar list="favorites" kind="ALBUM" name={f.name} artistName={f.artistName!} savedId={f.id} loggedIn size="sm" />
+                    <BotonGuardar list="favorites" noMeGusta={false} kind="ALBUM" name={f.name} artistName={f.artistName!} savedId={f.id} loggedIn size="sm" />
                   </div>
                 </div>
               ))}

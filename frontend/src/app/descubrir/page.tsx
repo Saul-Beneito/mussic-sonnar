@@ -126,7 +126,7 @@ async function Contenido() {
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {data.albums.map((al) => (
             <Fragment key={`${al.artist}-${al.name}`}>
-              <div key={`${al.artist}-${al.name}`}>
+              <div key={`${al.artist}-${al.name}`} data-tarjeta>
                 <Link href={albumHref(al.artist, al.name)} className="relative block aspect-square overflow-hidden rounded-2xl border border-line transition hover:border-accent/60 hover:opacity-90">
                   <Portada src={al.image} seed={`${al.artist}${al.name}`} alt={`Portada de ${al.name}`} sizes="(min-width: 1024px) 25vw, 50vw" />
                 </Link>

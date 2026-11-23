@@ -136,13 +136,14 @@ export class AuthService {
     ]);
   }
 
-  // Pasa gustos, favoritos y preferencias del invitado a la cuenta y borra al invitado.
+  // Pasa gustos, favoritos, no me gusta y preferencias del invitado a la cuenta y borra al invitado.
   private async mergeGuest(guestId: string, userId: string): Promise<void> {
-    const [guest, target, tastes, favorites] = await Promise.all([
+    const [guest, target, tastes, favorites, dislikes] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: guestId } }),
       this.prisma.user.findUniqueOrThrow({ where: { id: userId } }),
       this.prisma.taste.findMany({ where: { userId: guestId } }),
       this.prisma.favorite.findMany({ where: { userId: guestId } }),
+      this.prisma.dislike.findMany({ where: { userId: guestId } }),
     ]);
     if (!guest?.isGuest) return;
     await this.prisma.$transaction([
@@ -152,6 +153,10 @@ export class AuthService {
       }),
       this.prisma.favorite.createMany({
         data: favorites.map(({ kind, name, artistName, key }) => ({ userId, kind, name, artistName, key })),
+        skipDuplicates: true,
+      }),
+      this.prisma.dislike.createMany({
+        data: dislikes.map(({ kind, name, artistName, key }) => ({ userId, kind, name, artistName, key })),
         skipDuplicates: true,
       }),
       ...(guest.preferences && !target.preferences

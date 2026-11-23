@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { PreviewsService } from '../images/previews.service.js';
 import { LastfmService } from '../lastfm/lastfm.service.js';
@@ -58,11 +58,16 @@ export class RecommendationsService {
   ) {}
 
   async forUser(userId: string): Promise<RecommendationsResult> {
-    const [user, tastes, favorites] = await Promise.all([
+    const [user, tastes, favorites, dislikes] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { preferences: true } }),
       this.prisma.taste.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
       this.prisma.favorite.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.dislike.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
     ]);
+    // "No me gusta": nunca se recomienda y lo muy parecido baja
+    const dislikedArtists = new Set(dislikes.filter((d) => d.kind === 'ARTIST').map((d) => lower(d.name)));
+    const dislikedTracks = new Set(dislikes.filter((d) => d.kind === 'TRACK' && d.artistName).map((d) => trackKey(d.artistName!, d.name)));
+    const dislikedAlbums = new Set(dislikes.filter((d) => d.kind === 'ALBUM' && d.artistName).map((d) => trackKey(d.artistName!, d.name)));
     const prefs = (user.preferences ?? {}) as { mode?: Mode; emerging?: number };
     const defaultMode: Mode = prefs.mode ?? 'descubrimiento';
     const emerging = prefs.emerging ?? 30;
@@ -92,6 +97,7 @@ export class RecommendationsService {
     // No se recomiendan las canciones de tus gustos. Las que tienen me gusta sí pueden seguir saliendo
     // (con el corazón lleno), para que no desaparezcan al darles me gusta.
     const knownTracks = new Set(tastes.filter((t) => t.kind === 'TRACK' && t.artistName).map((t) => trackKey(t.artistName!, t.name)));
+    dislikedTracks.forEach((k) => knownTracks.add(k));
     const genres = tastes.filter((t) => t.kind === 'GENRE').map((t) => lower(t.name)).slice(0, MAX_GENRES);
     const seeds = seedNames.slice(0, MAX_SEEDS);
 
@@ -107,7 +113,7 @@ export class RecommendationsService {
     }
 
     const cacheKey = createHash('sha256')
-      .update(JSON.stringify([userId, seeds, trackSeeds, genres, emerging, defaultMode, favorites.length]))
+      .update(JSON.stringify([userId, seeds, trackSeeds, genres, emerging, defaultMode, favorites.length, dislikes.map((d) => d.id)]))
       .digest('hex');
     const hit = this.cache.get(cacheKey);
     if (hit && hit.expires > Date.now()) return hit.value;
@@ -116,7 +122,7 @@ export class RecommendationsService {
     const tasteArtists = new Set(
       tastes.filter((t) => t.kind !== 'GENRE').map((t) => lower(t.kind === 'ARTIST' ? t.name : (t.artistName ?? ''))).filter(Boolean),
     );
-    const known = new Set(tasteArtists);
+    const known = new Set([...tasteArtists, ...dislikedArtists]);
 
     // 1. Fichas de las semillas (nombre corregido y etiquetas)
     const briefs = await mapLimit(seeds, 6, async (seed) => ({ seed, brief: await this.lastfm.artistBrief(seed).catch(() => null) }));
@@ -182,6 +188,22 @@ export class RecommendationsService {
     await this.enrich(neighborCands);
     const all = [...best, ...neighborCands];
 
+    // Si no ha salido ningún candidato es que Last.fm no ha respondido: error (no se guarda un
+    // resultado vacío 30 minutos ni se dice "no hay recomendaciones")
+    if (all.length === 0) throw new ServiceUnavailableException('El servicio de música no responde. Prueba de nuevo en un momento.');
+
+    // Lo parecido a los artistas que no te gustan baja (Last.fm: artistas similares a cada uno)
+    if (dislikedArtists.size > 0) {
+      const disliked = dislikes.filter((d) => d.kind === 'ARTIST').slice(0, 5);
+      const lists = await mapLimit(disliked, 5, (d) => this.lastfm.similarArtists(d.name, 30).catch(() => []));
+      const near = new Map<string, number>();
+      lists.flat().forEach((s) => near.set(lower(s.name), Math.max(near.get(lower(s.name)) ?? 0, s.match)));
+      all.forEach((c) => {
+        const m = near.get(lower(c.name)) ?? 0;
+        if (m >= 0.25) c.penalty = m;
+      });
+    }
+
     const opts = { emerging, userGenres, profileTags, limit: ARTISTS_PER_MODE };
     const modes = {
       parecidos: rank(all, { ...opts, mode: 'parecidos' }),
@@ -194,7 +216,9 @@ export class RecommendationsService {
     // Como mucho la mitad salen de canciones parecidas a tus canciones (radio); el resto, de los
     // artistas recomendados, para que un me gusta no llene toda la sección
     // Se reúnen el doble de candidatas de las necesarias para poder quedarse con las que se pueden escuchar
-    const radio = rankTracks(trackSeeds, trackLists, { known: knownTracks, limit: TRACKS, minMatch: 0.03 });
+    const radio = rankTracks(trackSeeds, trackLists, { known: knownTracks, limit: TRACKS, minMatch: 0.03 }).filter(
+      (t) => !dislikedArtists.has(lower(t.artist)),
+    );
     const main = modes[defaultMode];
     const fill: TrackRecommendation[] = [];
     const tops = await mapLimit(main.slice(0, 15), 6, (r) => this.lastfm.topTracks(r.name, 2).catch(() => [] as string[]));
@@ -202,6 +226,7 @@ export class RecommendationsService {
       tops[i].forEach((name) => {
         const key = trackKey(r.name, name);
         if (knownTracks.has(key) || [...radio, ...fill].some((t) => trackKey(t.artist, t.name) === key)) return;
+        if (dislikedArtists.has(lower(r.name))) return;
         fill.push({ name, artist: r.name, score: r.score, reason: `De ${r.name}, que ${firstClause(r.reason)}` });
       }),
     );
@@ -220,7 +245,7 @@ export class RecommendationsService {
     const albums = main
       .slice(0, ALBUMS + 4)
       .flatMap((r, i) => {
-        const al = albumLists[i][0];
+        const al = albumLists[i].find((a) => !dislikedAlbums.has(trackKey(r.name, a.name)));
         return al ? [{ ...al, reason: `Disco de ${r.name}, que ${firstClause(r.reason)}` }] : [];
       })
       .slice(0, ALBUMS);

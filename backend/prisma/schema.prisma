@@ -29,6 +29,7 @@ model User {
   passwordResets PasswordReset[]
   tastes         Taste[]
   favorites      Favorite[]
+  dislikes       Dislike[]
 
   @@map("users")
 }
@@ -109,4 +110,20 @@ model Favorite {
 
   @@unique([userId, kind, key])
   @@map("favorites")
+}
+
+// "No me gusta": artistas, canciones y álbumes que no se deben recomendar (y cuyos parecidos bajan)
+model Dislike {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  kind       FavoriteKind
+  name       String
+  artistName String?      @map("artist_name")
+  key        String
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, key])
+  @@map("dislikes")
 }

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { newToken, sha256 } from './../src/auth/crypto.js';
+import { MailService } from './../src/mail/mail.service.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 
 // Recorrido completo de la Fase 2 contra la base de datos real (PostgreSQL en marcha y .env).
@@ -15,7 +16,11 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
   const password = 'clave-segura-1';
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    // Los tests no envían emails de verdad aunque haya SMTP en el .env
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MailService)
+      .useValue({ configured: false, sendPasswordReset: async () => undefined })
+      .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(
       new StandardSchemaValidationPipe({ exceptionFactory: (issues) => new BadRequestException(issues[0]?.message) }),
@@ -122,6 +127,30 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     const favs = await request(server).get('/me/favorites').set('Cookie', cookie).expect(200);
     expect(favs.body.items.map((f: { name: string }) => f.name)).toContain('Lush');
     expect(await prisma.user.findUnique({ where: { id: guest.body.user.id } })).toBeNull();
+  });
+
+  it('no me gusta: se guarda, quita el me gusta del mismo elemento y al revés', async () => {
+    const server = app.getHttpServer();
+    const cookie = cookieFrom(await request(server).post('/auth/login').send({ email, password }).expect(200));
+    const track = { kind: 'TRACK', name: 'Creep', artistName: 'Radiohead' };
+
+    // Creep está en favoritos (primer test): al darle "no me gusta" deja de estarlo
+    const dis = await request(server).post('/me/dislikes').set('Cookie', cookie).send(track).expect(201);
+    let favs = await request(server).get('/me/favorites').set('Cookie', cookie).expect(200);
+    expect(favs.body.items.some((f: { name: string }) => f.name === 'Creep')).toBe(false);
+    const list = await request(server).get('/me/dislikes').set('Cookie', cookie).expect(200);
+    expect(list.body.items[0]).toMatchObject({ id: dis.body.item.id, kind: 'TRACK', name: 'Creep' });
+
+    // Volver a darle me gusta quita el "no me gusta"
+    await request(server).post('/me/favorites').set('Cookie', cookie).send(track).expect(201);
+    expect((await request(server).get('/me/dislikes').set('Cookie', cookie).expect(200)).body.items).toHaveLength(0);
+    favs = await request(server).get('/me/favorites').set('Cookie', cookie).expect(200);
+    expect(favs.body.items.some((f: { name: string }) => f.name === 'Creep')).toBe(true);
+
+    // Y se puede quitar
+    const again = await request(server).post('/me/dislikes').set('Cookie', cookie).send({ kind: 'ARTIST', name: 'Coldplay' }).expect(201);
+    await request(server).delete(`/me/dislikes/${again.body.item.id}`).set('Cookie', cookie).expect(204);
+    await request(server).get('/me/dislikes').expect(401);
   });
 
   it('valida los datos con mensajes legibles', async () => {

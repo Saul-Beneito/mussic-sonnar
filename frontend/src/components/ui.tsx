@@ -121,7 +121,7 @@ export const inputClass =
 // Tarjeta de un artista real (de Last.fm): portada generada a partir del nombre.
 export function ArtistTile({ name, subtitle, action, badge }: { name: string; subtitle?: string; action?: ReactNode; badge?: string }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-line bg-surface transition duration-300 hover:-translate-y-1 hover:border-accent/50 hover:shadow-[0_12px_40px_-12px] hover:shadow-accent/40">
+    <div data-tarjeta className="group relative overflow-hidden rounded-2xl border border-line bg-surface transition duration-300 hover:-translate-y-1 hover:border-accent/50 hover:shadow-[0_12px_40px_-12px] hover:shadow-accent/40">
       <Link href={artistHref(name)} className="block">
         <div className="relative aspect-[4/3] overflow-hidden">
           <ArtistImage name={name} className="h-full w-full transition duration-500 group-hover:scale-105" />

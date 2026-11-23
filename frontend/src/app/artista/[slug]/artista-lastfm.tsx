@@ -100,7 +100,7 @@ export async function ArtistaLastfm({ name }: { name: string }) {
           <div className="grid grid-cols-2 gap-3">
             {artist.topAlbums.map((al) => (
             <Fragment key={al.name}>
-              <div key={al.name}>
+              <div key={al.name} data-tarjeta>
                 <Link href={albumHref(artist.name, al.name)} className="relative block aspect-square overflow-hidden rounded-xl border border-line transition hover:border-accent/60 hover:opacity-90">
                   <Portada src={al.image} seed={`${al.artist}${al.name}`} alt={`Portada de ${al.name}`} sizes="(min-width: 1024px) 20vw, 50vw" />
                 </Link>
