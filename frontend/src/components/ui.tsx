@@ -3,35 +3,18 @@ import type { ReactNode } from "react";
 import { ArtistImage } from "./artist-image";
 import { artistHref } from "@/lib/types";
 
-export function DemoBadge({ className = "" }: { className?: string }) {
-  return (
-    <span
-      title="Datos de prueba: se sustituyen por datos reales en las próximas fases"
-      className={`inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-[11px] font-medium tracking-wider text-accent-soft uppercase ${className}`}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-      Demo
-    </span>
-  );
-}
-
 export function PageHeader({
   title,
   subtitle,
   children,
-  demo = true,
 }: {
   title: string;
   subtitle?: string;
   children?: ReactNode;
-  demo?: boolean;
 }) {
   return (
     <header className="pt-10 pb-6 sm:pt-14">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
-        {demo && <DemoBadge />}
-      </div>
+      <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
       {subtitle && <p className="mt-3 max-w-xl text-muted">{subtitle}</p>}
       {children}
     </header>

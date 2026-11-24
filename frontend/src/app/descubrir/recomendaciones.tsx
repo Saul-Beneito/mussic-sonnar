@@ -19,11 +19,14 @@ export function Recomendaciones({
   defaultMode,
   favoriteIds,
   title,
+  live = false,
 }: {
   data: Record<Mode, Recommendation[]>;
   defaultMode: Mode;
   favoriteIds: Record<string, string>;
   title: string;
+  // Aún están llegando
+  live?: boolean;
 }) {
   const [mode, setMode] = useState<Mode>(defaultMode);
   const current = modes.find((m) => m.id === mode)!;
@@ -45,11 +48,10 @@ export function Recomendaciones({
           transition={{ duration: 0.25 }}
           className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
         >
-          {list.length === 0 && <p className="text-muted">No hay recomendaciones en este modo todavía. Añade más artistas o géneros a tus gustos.</p>}
+          {!live && list.length === 0 && <p className="text-muted">No hay recomendaciones en este modo todavía. Añade más artistas o géneros a tus gustos.</p>}
           {list.map((rec) => (
           <Fragment key={rec.name}>
             <ArtistTile
-              key={rec.name}
               name={rec.name}
               subtitle={rec.reason}
               badge={`${rec.score}% afinidad`}
@@ -58,6 +60,7 @@ export function Recomendaciones({
             <SugerenciasTras kind="ARTIST" name={rec.name} />
           </Fragment>
           ))}
+          {live && Array.from({ length: list.length === 0 ? 6 : 3 }, (_, i) => <div key={`hueco-${i}`} aria-hidden="true" className="aspect-[4/3] animate-pulse rounded-2xl bg-surface" />)}
         </motion.div>
       </AnimatePresence>
     </div>

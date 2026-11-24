@@ -23,6 +23,9 @@ export interface Candidate {
   sound?: SoundProfile | null;
   // Ya se le ha recomendado otro día
   shown?: boolean;
+  // Encontrado por cantar en un idioma elegido, o por parecerse a otro recomendado en ese idioma
+  languageHit?: boolean;
+  via?: string;
 }
 
 export interface Recommendation {
@@ -32,6 +35,8 @@ export interface Recommendation {
   score: number;
   reason: string;
   emerging: boolean;
+  // Cuánto puntúa en cada criterio (para aprender de las opiniones; no se envía a la web)
+  criteria?: { genre: number; musical: number | null; related: number; discovery: number };
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -143,12 +148,12 @@ export function rank(candidates: Candidate[], options: RankOptions): Recommendat
       // La energía elegida en el test sube o baja; lo muy parecido a algo que no te gusta baja
       const fit = energyFit(energy, c.sound, top);
       const score = clamp(raw * (1 + config.efectoEnergia * (2 * fit - 1))) * (1 - config.castigoNoMeGusta * Math.min(1, c.penalty ?? 0));
-      return { c, score, shared, novelTags, musical: linked, sound, fit };
+      return { c, score, shared, novelTags, musical: linked, sound, fit, criteria: { genre, musical, related, discovery } };
     })
     // Fuera de "fuera de mi zona", solo lo relacionado con tus artistas o tus géneros;
     // "parecidos" además exige una relación clara. Nada por debajo de 20 puntos.
-    .filter((x) => mode === 'fuera' || x.c.links.length > 0 || x.c.genreHits.length > 0)
-    .filter((x) => mode !== 'parecidos' || x.musical >= 0.15 || x.c.genreHits.length > 0)
+    .filter((x) => mode === 'fuera' || x.c.links.length > 0 || x.c.genreHits.length > 0 || x.c.via || (x.c.languageHit && x.shared.length > 0))
+    .filter((x) => mode !== 'parecidos' || x.musical >= 0.15 || x.c.genreHits.length > 0 || x.c.via || (x.c.languageHit && x.shared.length > 1))
     // "Fuera de mi zona" solo con artistas que tengan algún estilo que no está en tu perfil
     .filter((x) => mode !== 'fuera' || x.novelTags.length > 0 || x.c.neighborHits.length > 0)
     .filter((x) => x.score >= 0.2)
@@ -157,7 +162,7 @@ export function rank(candidates: Candidate[], options: RankOptions): Recommendat
   // Variedad: cada artista de tu perfil tiene su parte de la lista (4 como mínimo) en la primera pasada;
   // si faltan, se completa con las siguientes mejores
   const limit = options.limit ?? 12;
-  const seedOf = (c: Candidate) => [...c.links].sort((a, b) => b.match - a.match)[0]?.seed ?? `género:${c.genreHits[0] ?? ''}`;
+  const seedOf = (c: Candidate) => [...c.links].sort((a, b) => b.match - a.match)[0]?.seed ?? c.via ?? `género:${c.genreHits[0] ?? ''}`;
   const share = Math.max(4, Math.ceil(limit / Math.max(1, new Set(scored.map((x) => seedOf(x.c))).size)));
   const perSeed = new Map<string, number>();
   const picked: typeof scored = [];
@@ -172,15 +177,18 @@ export function rank(candidates: Candidate[], options: RankOptions): Recommendat
   }
   const chosen = [...picked, ...rest.slice(0, Math.max(0, limit - picked.length))].sort((a, b) => b.score - a.score);
 
-  return chosen.map(({ c, score, shared, novelTags, sound, fit }) => {
+  return chosen.map(({ c, score, shared, novelTags, sound, fit, criteria }) => {
     const parts: string[] = [];
     const seeds = [...c.links].sort((a, b) => b.match - a.match).map((l) => l.seed);
     if (seeds.length) parts.push(`se parece a ${joinNames(seeds.slice(0, 2))}`);
+    else if (c.via) parts.push(`se parece a ${c.via}`);
     const genre = c.genreHits[0] ?? shared.find((t) => userGenres.has(t));
     if (mode === 'fuera' && (c.neighborHits[0] ?? novelTags[0])) {
       parts.push(`te acerca al ${c.neighborHits[0] ?? novelTags[0]}, un estilo que aún no está en tu perfil`);
     } else if (genre) {
       parts.push(`encaja con tu gusto por el ${genre}`);
+    } else if (parts.length === 0 && shared[0]) {
+      parts.push(`hace ${shared[0]}, como parte de lo que escuchas`);
     }
     // Sonido: la energía que pediste en el test o, si no, el mismo carácter que uno de tus artistas
     if (energy !== 'mezcla' && c.sound && fit >= 0.65) {
@@ -200,6 +208,7 @@ export function rank(candidates: Candidate[], options: RankOptions): Recommendat
       score: Math.round(score * 100),
       reason: text.charAt(0).toUpperCase() + text.slice(1),
       emerging,
+      criteria,
     };
   });
 }

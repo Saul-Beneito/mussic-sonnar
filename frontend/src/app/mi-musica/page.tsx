@@ -5,28 +5,15 @@ import { BotonGuardar } from "@/components/boton-guardar";
 import { CoverArt } from "@/components/cover-art";
 import { FadeIn } from "@/components/fade-in";
 import { GuestBanner } from "@/components/guest-banner";
-import { ArtistTile, DemoBadge, LoginPrompt, PageHeader, SectionTitle } from "@/components/ui";
+import { ArtistTile, LoginPrompt, PageHeader, SectionTitle } from "@/components/ui";
 import { PerfilSonido, PerfilSonidoCargando } from "@/components/perfil-sonido";
 import { apiGet, getCurrentUser, getFavorites, getTastes } from "@/lib/api-server";
 import { artistHref, type UserSound } from "@/lib/types";
+import { SelectorIdiomas } from "@/components/idiomas";
 import { EditorGustos } from "./editor-gustos";
+import { Estadisticas } from "./estadisticas";
 
 export const metadata: Metadata = { title: "Mi Música" };
-
-// DEMO hasta la fase 5: % de cada género en los últimos meses
-const demoEvolution = [
-  { month: "Jun", indie: 52, pop: 28, rock: 20 },
-  { month: "Jul", indie: 48, pop: 30, rock: 22 },
-  { month: "Ago", indie: 44, pop: 33, rock: 23 },
-  { month: "Sep", indie: 41, pop: 31, rock: 28 },
-  { month: "Oct", indie: 39, pop: 30, rock: 31 },
-  { month: "Nov", indie: 40, pop: 27, rock: 33 },
-];
-const evolutionSeries = [
-  { key: "indie", label: "Indie alternativo", className: "bg-accent" },
-  { key: "pop", label: "Pop atmosférico", className: "bg-[#c4a8ff]" },
-  { key: "rock", label: "Rock alternativo", className: "bg-[#5b3fa8]" },
-] as const;
 
 const monthYear = new Intl.DateTimeFormat("es", { month: "long", year: "numeric" });
 
@@ -84,7 +71,7 @@ async function Contenido() {
     );
   }
 
-  const [tastes, favorites] = await Promise.all([getTastes(), getFavorites()]);
+  const [tastes, favorites, settings] = await Promise.all([getTastes(), getFavorites(), apiGet<{ languages: string[] }>("/me/settings")]);
   const count = (k: string) => tastes.filter((t) => t.kind === k).length;
   const favoriteArtists = favorites.filter((f) => f.kind === "ARTIST");
   const stats = [
@@ -135,6 +122,11 @@ async function Contenido() {
         <EditorGustos initial={tastes} />
       </section>
 
+      <section className="mt-12">
+        <SectionTitle>Idiomas en los que escuchas</SectionTitle>
+        <SelectorIdiomas key={settings?.languages.join()} initial={settings?.languages ?? []} />
+      </section>
+
       <section className="mt-14">
         <SectionTitle>Tu sonido</SectionTitle>
         <div className="max-w-2xl">
@@ -167,31 +159,26 @@ async function Contenido() {
         )}
       </section>
 
+      <Suspense fallback={<div className="mt-14 h-72 animate-pulse rounded-2xl bg-surface" />}>
+        <Estadisticas />
+      </Suspense>
+
       <section className="mt-14">
-        <SectionTitle action={<DemoBadge />}>Evolución de tus gustos</SectionTitle>
-        <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-          <div className="flex h-48 items-end gap-3 sm:gap-6">
-            {demoEvolution.map((m) => (
-              <div key={m.month} className="flex h-full flex-1 flex-col items-center gap-2">
-                <div className="flex w-full max-w-14 flex-1 flex-col-reverse overflow-hidden rounded-lg">
-                  {evolutionSeries.map((s) => (
-                    <div key={s.key} className={s.className} style={{ height: `${m[s.key]}%` }} title={`${s.label}: ${m[s.key]}%`} />
-                  ))}
-                </div>
-                <span className="text-xs text-muted">{m.month}</span>
-              </div>
-            ))}
-          </div>
-          <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
-            {evolutionSeries.map((s) => (
-              <li key={s.key} className="flex items-center gap-2">
-                <span className={`h-2.5 w-2.5 rounded-sm ${s.className}`} />
-                {s.label}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-xs text-muted">Ejemplo con datos de prueba: la evolución real llega en la fase 5.</p>
-        </div>
+        <SectionTitle
+          action={
+            <Link href="/playlists" className="text-sm text-accent-soft hover:underline">
+              Ver todas
+            </Link>
+          }
+        >
+          Tus playlists
+        </SectionTitle>
+        <p className="text-sm text-muted">
+          <Link href="/playlists" className="text-accent-soft hover:underline">
+            Crea una playlist
+          </Link>{" "}
+          con lo que te gusta, o deja que te la hagamos, y llévatela a Spotify, Apple Music o YouTube Music.
+        </p>
       </section>
     </>
   );
@@ -200,7 +187,7 @@ async function Contenido() {
 export default function MiMusicaPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
-      <PageHeader title="Mi Música" demo={false} />
+      <PageHeader title="Mi Música" />
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-surface" />}>
         <Contenido />
       </Suspense>

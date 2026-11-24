@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Explorar" };
 async function ParaTi() {
   const user = await getCurrentUser();
   if (!user) return null;
-  const [data, favorites, tastes] = await Promise.all([apiGet<RecommendationsResult>("/me/recommendations", 60000), getFavorites(), getTastes()]);
+  const [data, favorites, tastes] = await Promise.all([apiGet<RecommendationsResult>("/me/recommendations", 120000), getFavorites(), getTastes()]);
 
   if (data?.empty) {
     return (
@@ -80,7 +80,7 @@ async function ParaTi() {
 export default function ExplorarPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
-      <PageHeader title="Explorar" subtitle="Entra en un género y descubre sus artistas, canciones y discos, también los menos conocidos." demo={false} />
+      <PageHeader title="Explorar" subtitle="Entra en un género y descubre sus artistas, canciones y discos, también los menos conocidos." />
       <ExploradorGeneros />
       <Suspense fallback={<div className="mt-16 h-40 animate-pulse rounded-2xl bg-surface" />}>
         <ParaTi />

@@ -28,6 +28,41 @@ export interface RecommendationsResult {
   albums: { name: string; artist: string; image: string | null; reason: string }[];
   // Géneros cercanos a tus gustos que aún no están en tu perfil
   newGenres: { tag: string; reason: string }[];
+  // Cuánto sabe la web de ti
+  level: Level;
+  // Idiomas elegidos (vacío = todos) y artistas cuyo idioma aún se está averiguando
+  languages: string[];
+  languagesPending: number;
+}
+
+// Recomendaciones a medio calcular: se van enseñando
+export interface Progress {
+  job: string;
+  version: number;
+  done: boolean;
+  stage: "artistas" | "canciones" | "listo";
+  result: RecommendationsResult;
+}
+
+export const MODES: Mode[] = ["parecidos", "descubrimiento", "fuera"];
+
+export interface Level {
+  level: number;
+  points: number;
+  missing: number | null;
+  next: number | null;
+  from: number;
+}
+
+// Secciones extra de Descubrir
+export type MoreSection = { id: string; title: string; subtitle: string } & (
+  | { kind: "ARTIST"; items: { name: string; reason: string }[] }
+  | { kind: "TRACK"; items: { name: string; artist: string; reason: string }[] }
+  | { kind: "ALBUM"; items: { name: string; artist: string; image: string | null; reason: string }[] }
+);
+export interface MoreResult {
+  sections: MoreSection[];
+  level: Level;
 }
 
 // Perfil de sonido (de 0 a 1, salvo el tempo en BPM)
@@ -97,6 +132,43 @@ export interface ArtistInfo {
   topTracks: { name: string; listeners: number }[];
   topAlbums: AlbumResult[];
   similar: { name: string; match: number }[];
+}
+
+export interface PlaylistSummary {
+  id: string;
+  name: string;
+  count: number;
+  artists: string[];
+}
+export interface PlaylistItem {
+  id: string;
+  name: string;
+  artistName: string;
+}
+export interface PlaylistFull {
+  id: string;
+  name: string;
+  items: PlaylistItem[];
+}
+
+export type Criterion = "genero" | "musical" | "relacionados" | "descubrimiento";
+
+// Estadísticas de Mi Música
+export interface Stats {
+  recommended: number;
+  discovered: { name: string; emerging: boolean | null }[];
+  discoveredTotal: number;
+  emergingShare: number | null;
+  likes: number;
+  dislikes: number;
+  modes: { mode: Mode; likes: number; dislikes: number }[];
+  genres: { tag: string; share: number }[];
+  evolution: {
+    unit: "week" | "month";
+    series: string[];
+    periods: { start: string; shares: Record<string, number>; items: number; energy: number | null; valence: number | null }[];
+  };
+  learning: { enabled: boolean; active: boolean; likes: number; dislikes: number; missing: number; best: Criterion | null; worst: Criterion | null };
 }
 
 // Enlace a la página de un artista

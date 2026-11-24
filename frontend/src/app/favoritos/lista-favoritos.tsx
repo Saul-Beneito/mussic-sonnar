@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { BotonGuardar } from "@/components/boton-guardar";
+import { BotonPlaylist } from "@/components/boton-playlist";
 import { BotonPreview } from "@/components/boton-preview";
 import { CoverArt } from "@/components/cover-art";
 import { Tabs } from "@/components/tabs";
@@ -37,6 +38,13 @@ export function ListaFavoritos({ items }: { items: Favorite[] }) {
 
   return (
     <>
+      <p className="mb-4 text-sm text-muted">
+        ¿Quieres escucharlas en orden o llevártelas a otra app?{" "}
+        <Link href="/playlists" className="text-accent-soft hover:underline">
+          Ve a tus playlists
+        </Link>
+        .
+      </p>
       <Tabs label="Tipo de favorito" tabs={tabs.map((t) => ({ ...t, label: `${t.label} (${{ artistas: artists, canciones: tracks, albumes: albums }[t.id].length})` }))} value={tab} onChange={setTab} />
       <motion.div key={tab} role="tabpanel" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="mt-6">
         {tab === "artistas" &&
@@ -55,8 +63,8 @@ export function ListaFavoritos({ items }: { items: Favorite[] }) {
           ) : (
             <ol>
               {tracks.map((f, i) => (
-                <li key={f.id} className="flex items-center gap-4 rounded-xl px-3 py-3 transition-colors hover:bg-surface">
-                  <span className="w-5 text-right text-sm text-muted tabular-nums">{i + 1}</span>
+                <li key={f.id} className="flex items-center gap-3 rounded-xl py-3 transition-colors hover:bg-surface sm:gap-4 sm:px-3">
+                  <span className="hidden w-5 text-right text-sm text-muted tabular-nums sm:block">{i + 1}</span>
                   <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg">
                     <CoverArt seed={`${f.artistName}${f.name}`} className="h-full w-full" />
                   </div>
@@ -67,6 +75,7 @@ export function ListaFavoritos({ items }: { items: Favorite[] }) {
                     </Link>
                   </div>
                   <BotonPreview artist={f.artistName!} track={f.name} />
+                  <BotonPlaylist name={f.name} artist={f.artistName!} />
                   <BotonGuardar list="favorites" noMeGusta={false} kind="TRACK" name={f.name} artistName={f.artistName!} savedId={f.id} loggedIn size="sm" />
                 </li>
               ))}

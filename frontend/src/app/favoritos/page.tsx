@@ -25,7 +25,7 @@ async function Contenido() {
 export default function FavoritosPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
-      <PageHeader title="Favoritos" demo={false} />
+      <PageHeader title="Favoritos" />
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-surface" />}>
         <Contenido />
       </Suspense>

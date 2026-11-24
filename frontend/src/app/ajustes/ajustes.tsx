@@ -4,38 +4,38 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { DemoBadge, inputClass } from "@/components/ui";
+import { inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import type { User } from "@/lib/types";
 
-function Card({ title, description, badge, children }: { title: string; description?: string; badge?: ReactNode; children: ReactNode }) {
+function Card({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
     <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-      <div className="flex items-center gap-3">
-        <h2 className="font-semibold">{title}</h2>
-        {badge}
-      </div>
+      <h2 className="font-semibold">{title}</h2>
       {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       <div className="mt-5">{children}</div>
     </section>
   );
 }
 
-function Toggle({ label, defaultOn = false }: { label: string; defaultOn?: boolean }) {
-  const [on, setOn] = useState(defaultOn);
+function Toggle({ label, description, on, onChange }: { label: string; description: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-4 py-2 text-sm">
-      {label}
+    <div className="flex items-start justify-between gap-4 text-sm">
+      <div>
+        <p id="toggle-aprender">{label}</p>
+        <p className="mt-1 text-muted">{description}</p>
+      </div>
       <button
         type="button"
         role="switch"
         aria-checked={on}
-        onClick={() => setOn(!on)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-line"}`}
+        aria-labelledby="toggle-aprender"
+        onClick={() => onChange(!on)}
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-line"}`}
       >
         <motion.span layout className={`absolute top-1 h-4 w-4 rounded-full bg-white ${on ? "right-1" : "left-1"}`} />
       </button>
-    </label>
+    </div>
   );
 }
 
@@ -50,13 +50,15 @@ function Mensaje({ result }: { result: { ok: boolean; text: string } | null }) {
 
 const button = "rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-60";
 
-export function Ajustes({ user }: { user: User }) {
+export function Ajustes({ user, learnFromLikes }: { user: User; learnFromLikes: boolean }) {
   const router = useRouter();
   const [profile, setProfile] = useState<{ ok: boolean; text: string } | null>(null);
   const [password, setPassword] = useState<{ ok: boolean; text: string } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [learning, setLearning] = useState(learnFromLikes);
+  const [privacy, setPrivacy] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -92,6 +94,20 @@ export function Ajustes({ user }: { user: User }) {
         setPassword({ ok: true, text: "Contraseña cambiada. Se han cerrado tus otras sesiones." });
       } catch (err) {
         setPassword({ ok: false, text: (err as Error).message });
+      }
+    });
+  }
+
+  // Se ve al momento; si no se puede guardar, vuelve a como estaba
+  function changeLearning(on: boolean) {
+    setLearning(on);
+    run("privacy", async () => {
+      try {
+        await api("/me/settings", { method: "PATCH", body: { learnFromLikes: on } });
+        setPrivacy({ ok: true, text: "Guardado" });
+      } catch (err) {
+        setLearning(!on);
+        setPrivacy({ ok: false, text: (err as Error).message });
       }
     });
   }
@@ -172,9 +188,16 @@ export function Ajustes({ user }: { user: User }) {
         </Link>
       </Card>
 
-      <Card title="Privacidad" badge={<DemoBadge />}>
-        <Toggle label="Usar mis favoritos para mejorar las recomendaciones" defaultOn />
-        <Toggle label="Mostrar mi perfil musical a mis amigos" />
+      <Card title="Privacidad">
+        <Toggle
+          label="Usar mis favoritos para mejorar las recomendaciones"
+          description="Si lo apagas, tus me gusta no cambian lo que te recomendamos. Lo que marcas con «no me gusta» sigue sin recomendarse."
+          on={learning}
+          onChange={changeLearning}
+        />
+        <div className="mt-3">
+          <Mensaje result={privacy} />
+        </div>
       </Card>
 
       <Card title="Sesión y cuenta">

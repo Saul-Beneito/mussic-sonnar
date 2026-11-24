@@ -1,8 +1,10 @@
 import { BadGatewayException, ForbiddenException, Injectable, Logger, NotFoundException, type OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../generated/prisma/client.js';
+import { normalizeName } from '../images/artist-images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isGenreTag } from '../recommendations/scoring.js';
+import { cuts, mainArtist } from './solo.js';
 
 // Cliente de la API de Last.fm (solo lectura, con la API key; no usa el shared secret).
 // Guarda las respuestas en memoria y en la base de datos (tabla api_cache) para no repetir llamadas.
@@ -106,6 +108,80 @@ export class LastfmService implements OnModuleInit {
     this.apiKey = config.get<string>('LASTFM_API_KEY') || undefined;
   }
 
+  // ---- Colaboraciones ----
+
+  private readonly soloCache = new Map<string, { expires: number; value: string }>();
+
+  // El artista principal de "Carolina Durante, Barry B"; los demás nombres se devuelven igual (ver solo.ts).
+  // Si el servicio no responde, se deja el nombre como está y no se guarda.
+  async solo(name: string): Promise<string> {
+    if (cuts(name).length === 0) return name;
+    const key = name.trim().toLowerCase();
+    const hit = this.soloCache.get(key);
+    if (hit && hit.expires > Date.now()) return hit.value;
+    try {
+      const value =
+        (await mainArtist(name, async (n) => {
+          const brief = await this.artistBrief(n).catch((err: unknown) => {
+            if (err instanceof NotFoundException) return null;
+            throw err;
+          });
+          // "Barry B." o "BarryB" son copias casi sin oyentes de Barry B: se mira el bueno
+          if (brief && brief.listeners >= 1000) return brief;
+          const found = await this.findArtist(n);
+          return found && found.listeners > (brief?.listeners ?? 0) ? found : brief;
+        })) ?? name;
+      if (this.soloCache.size > 5000) this.soloCache.clear();
+      this.soloCache.set(key, { expires: Date.now() + WEEK * 1000, value });
+      return value;
+    } catch {
+      return name;
+    }
+  }
+
+  // Lista de artistas sin colaboraciones
+  private async onlySolo<T extends { name: string }>(items: T[]): Promise<T[]> {
+    const solo = await Promise.all(items.map((i) => this.solo(i.name)));
+    return items.filter((i, n) => normalizeName(solo[n]) === normalizeName(i.name));
+  }
+
+  // Artistas de una búsqueda: sin copias mal escritas ni colaboraciones. Si una colaboración lleva a un artista
+  // que encaja con lo buscado y no ha salido ("carolina dur" → Carolina Durante), se añade.
+  private async searchedArtists(query: string, found: ArtistResult[], most: number): Promise<ArtistResult[]> {
+    const solo = await Promise.all(found.map((a) => this.solo(a.name)));
+    const own = found.filter((a, i) => normalizeName(solo[i]) === normalizeName(a.name) && a.listeners >= most * 0.01);
+    const key = normalizeName(query);
+    const missing = [...new Set(solo)].filter((n, i, all) => {
+      const k = normalizeName(n);
+      return (k.includes(key) || (k.length >= 4 && key.includes(k))) && !own.some((a) => normalizeName(a.name) === k) && all.findIndex((x) => normalizeName(x) === k) === i && !found.some((a) => a.name === n);
+    });
+    const extra = await Promise.all(missing.slice(0, 4).map((n) => this.artistBrief(n).catch(() => null)));
+    const all = [...own, ...extra.flatMap((b) => (b ? [{ name: b.name, listeners: b.listeners }] : []))];
+    // "Tyler The Creator" y "Tyler, The Creator" son el mismo: se queda el más escuchado
+    const best = new Map<string, ArtistResult>();
+    for (const a of all) {
+      const k = normalizeName(a.name) || a.name;
+      if (a.listeners > (best.get(k)?.listeners ?? -1)) best.set(k, a);
+    }
+    const kept = all.filter((a) => best.get(normalizeName(a.name) || a.name) === a);
+    const top = Math.max(0, ...kept.map((a) => a.listeners));
+    return kept.filter((a) => a.listeners >= top * 0.01).sort((a, b) => Number(b.listeners >= top * 0.2) - Number(a.listeners >= top * 0.2));
+  }
+
+  // Canciones o discos a nombre del artista principal, sin repetir
+  private async withSolo<T extends { name: string; artist: string }>(items: T[]): Promise<T[]> {
+    const names = [...new Set(items.map((i) => i.artist))];
+    const solo = new Map(await Promise.all(names.map(async (n): Promise<[string, string]> => [n, await this.solo(n)])));
+    const seen = new Set<string>();
+    return items.flatMap((i) => {
+      const artist = solo.get(i.artist) ?? i.artist;
+      const key = `${artist}|${i.name}`.toLowerCase();
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{ ...i, artist }];
+    });
+  }
+
   // Al arrancar se borra lo que lleva más de 30 días caducado
   async onModuleInit() {
     await this.prisma.apiCache.deleteMany({ where: { expiresAt: { lt: new Date(Date.now() - STALE_MS) } } }).catch(() => undefined);
@@ -128,22 +204,32 @@ export class LastfmService implements OnModuleInit {
     // mucho mayor. Un artista emergente buscado por su nombre sigue saliendo: es el primero.
     const most = Math.max(0, ...foundArtists.map((a) => a.listeners));
     const solo = new Set(withoutCollabs(foundArtists.map((a) => a.name), [q]));
+    const [soloArtists, soloTracks, soloAlbums] = await Promise.all([
+      this.searchedArtists(q, foundArtists.filter((a) => solo.has(a.name)), most),
+      this.withSolo(
+        list<Json>(tracks.results?.trackmatches?.track).map((t) => ({
+          name: t.name as string,
+          artist: t.artist as string,
+          listeners: Number(t.listeners) || 0,
+        })),
+      ),
+      this.withSolo(
+        list<Json>(albums.results?.albummatches?.album)
+          .filter((a) => a.name && a.name !== '(null)')
+          .map((a) => ({ name: a.name as string, artist: a.artist as string, image: image(a.image) })),
+      ),
+    ]);
     return {
-      artists: foundArtists.filter((a) => a.listeners >= most * 0.01 && solo.has(a.name)),
-      tracks: list<Json>(tracks.results?.trackmatches?.track).map((t) => ({
-        name: t.name,
-        artist: t.artist,
-        listeners: Number(t.listeners) || 0,
-      })),
-      albums: list<Json>(albums.results?.albummatches?.album)
-        .filter((a) => a.name && a.name !== '(null)')
-        .map((a) => ({ name: a.name, artist: a.artist, image: image(a.image) })),
+      artists: soloArtists,
+      tracks: soloTracks,
+      albums: soloAlbums,
       // En Last.fm la gente etiqueta a los grupos con su propio nombre: eso no es un género
       genres: genres.filter((g) => !foundArtists.some((a) => a.name.toLowerCase() === g)),
     };
   }
 
-  async artist(name: string): Promise<ArtistInfo> {
+  async artist(requested: string): Promise<ArtistInfo> {
+    const name = await this.solo(requested);
     const params = { artist: name, autocorrect: '1' };
     const [info, infoEs, tracks, albums, similar] = await Promise.all([
       this.call('artist.getInfo', params, 86400),
@@ -166,26 +252,35 @@ export class LastfmService implements OnModuleInit {
       topAlbums: list<Json>(albums.topalbums?.album)
         .filter((al) => al.name && al.name !== '(null)')
         .map((al) => ({ name: al.name, artist: a.name, image: image(al.image) })),
-      similar: (() => {
-        const all = list<Json>(similar.similarartists?.artist).map((s) => ({ name: s.name as string, match: Number(s.match) || 0 }));
-        const solo = new Set(withoutCollabs(all.map((s) => s.name), [a.name]));
-        return all.filter((s) => solo.has(s.name));
-      })(),
+      similar: await this.onlySolo(
+        (() => {
+          const all = list<Json>(similar.similarartists?.artist).map((s) => ({ name: s.name as string, match: Number(s.match) || 0 }));
+          const solo = new Set(withoutCollabs(all.map((s) => s.name), [a.name]));
+          return all.filter((s) => solo.has(s.name));
+        })(),
+      ),
     };
   }
 
   // ---- Consultas que usa el motor de recomendaciones (todas en caché 24 h) ----
 
-  async similarArtists(name: string, limit = 30): Promise<{ name: string; match: number }[]> {
+  async similarArtists(requested: string, limit = 30): Promise<{ name: string; match: number }[]> {
+    const name = await this.solo(requested);
     const data = await this.call('artist.getSimilar', { artist: name, autocorrect: '1', limit: String(limit) }, 86400);
     const all = list<Json>(data.similarartists?.artist).map((a) => ({ name: a.name as string, match: Number(a.match) || 0 }));
     const solo = new Set(withoutCollabs(all.map((a) => a.name), [name]));
-    return all.filter((a) => solo.has(a.name));
+    return this.onlySolo(all.filter((a) => solo.has(a.name)));
   }
 
   async tagTopArtists(tag: string, limit = 40): Promise<string[]> {
     const data = await this.call('tag.getTopArtists', { tag, limit: String(limit) }, 86400);
-    return this.onlyGenreArtists(withoutCollabs(list<Json>(data.topartists?.artist).map((a) => a.name as string)), tag);
+    return this.genreSolo(list<Json>(data.topartists?.artist).map((a) => a.name as string), tag);
+  }
+
+  // Artistas comprobados de un género, sin colaboraciones
+  private async genreSolo(names: string[], tag: string): Promise<string[]> {
+    const ok = await this.onlyGenreArtists(withoutCollabs(names), tag);
+    return (await this.onlySolo(ok.map((name) => ({ name })))).map((a) => a.name);
   }
 
   // Ficha corta: nombre corregido, oyentes y etiquetas principales
@@ -201,15 +296,25 @@ export class LastfmService implements OnModuleInit {
 
   // Ficha de un álbum: canciones, descripción (en español si existe), etiquetas y oyentes
   async albumInfo(artist: string, album: string) {
-    const params = { artist, album, autocorrect: '1' };
+    let params = { artist, album, autocorrect: '1' };
+    let found: Json;
+    try {
+      found = await this.call('album.getInfo', params, 86400);
+    } catch (err) {
+      // Un disco a medias está en Last.fm a nombre de los dos: se busca ese nombre
+      const joint = err instanceof NotFoundException ? await this.jointAlbumArtist(artist, album) : null;
+      if (!joint) throw err;
+      params = { ...params, artist: joint };
+      found = await this.call('album.getInfo', params, 86400);
+    }
     const [info, infoEs] = await Promise.all([
-      this.call('album.getInfo', params, 86400),
+      Promise.resolve(found),
       this.call('album.getInfo', { ...params, lang: 'es' }, 86400).catch(() => ({}) as Json),
     ]);
     const a = info.album as Json;
     return {
       name: a.name as string,
-      artist: a.artist as string,
+      artist: await this.solo(a.artist as string),
       image: image(a.image),
       listeners: Number(a.listeners) || 0,
       playcount: Number(a.playcount) || 0,
@@ -221,12 +326,38 @@ export class LastfmService implements OnModuleInit {
     };
   }
 
+  private async jointAlbumArtist(artist: string, album: string): Promise<string | null> {
+    const data = await this.call('album.search', { album, limit: '30' }, 3600).catch(() => ({}) as Json);
+    for (const a of list<Json>(data.results?.albummatches?.album)) {
+      const joint = String(a.artist ?? '');
+      if (normalizeName(String(a.name)) !== normalizeName(album) || normalizeName(joint) === normalizeName(artist)) continue;
+      if (normalizeName(await this.solo(joint)) === normalizeName(artist)) return joint;
+    }
+    return null;
+  }
+
   // Canciones parecidas a una canción (como la "radio" de una canción)
-  async similarTracks(artist: string, track: string, limit = 40): Promise<{ name: string; artist: string; match: number }[]> {
+  async similarTracks(requested: string, track: string, limit = 40): Promise<{ name: string; artist: string; match: number }[]> {
+    const artist = await this.solo(requested);
     const data = await this.call('track.getSimilar', { artist, track, autocorrect: '1', limit: String(limit) }, 86400);
-    return list<Json>(data.similartracks?.track)
-      .map((t) => ({ name: t.name as string, artist: (t.artist?.name ?? '') as string, match: Number(t.match) || 0 }))
-      .filter((t) => t.name && t.artist && withoutCollabs([t.artist]).length === 1);
+    return this.withSolo(
+      list<Json>(data.similartracks?.track)
+        .map((t) => ({ name: t.name as string, artist: (t.artist?.name ?? '') as string, match: Number(t.match) || 0 }))
+        .filter((t) => t.name && t.artist),
+    );
+  }
+
+  // Títulos de sus canciones (para saber en qué idioma canta)
+  async trackTitles(name: string): Promise<string[]> {
+    const data = await this.call('artist.getTopTracks', { artist: name, autocorrect: '1', limit: '50' }, WEEK);
+    return list<Json>(data.toptracks?.track).map((t) => t.name as string);
+  }
+
+  // Artistas de una etiqueta sin comprobar el género (las de idioma: "spanish", "j-pop"...)
+  async tagArtistNames(tag: string, limit = 60): Promise<string[]> {
+    const data = await this.call('tag.getTopArtists', { tag, limit: String(limit) }, WEEK);
+    const names = withoutCollabs(list<Json>(data.topartists?.artist).map((a) => a.name as string));
+    return (await this.onlySolo(names.map((name) => ({ name })))).map((a) => a.name);
   }
 
   async topTracks(name: string, limit = 10): Promise<string[]> {
@@ -292,18 +423,33 @@ export class LastfmService implements OnModuleInit {
     const all = list<Json>(artists.topartists?.artist).map((a) => ({ name: a.name as string, plays: Number(a.playcount) || 0 }));
     const solo = new Set(withoutCollabs(all.map((a) => a.name)));
     return {
-      artists: all.filter((a) => solo.has(a.name)).slice(0, 25),
-      tracks: list<Json>(tracks.toptracks?.track)
-        .map((t) => ({ name: t.name as string, artist: (t.artist?.name ?? '') as string, plays: Number(t.playcount) || 0 }))
-        .filter((t) => t.name && t.artist),
+      artists: (await this.onlySolo(all.filter((a) => solo.has(a.name)))).slice(0, 25),
+      tracks: await this.withSolo(
+        list<Json>(tracks.toptracks?.track)
+          .map((t) => ({ name: t.name as string, artist: (t.artist?.name ?? '') as string, plays: Number(t.playcount) || 0 }))
+          .filter((t) => t.name && t.artist),
+      ),
     };
+  }
+
+  // El artista más escuchado con ese nombre, sin contar tildes ni mayúsculas ("rosalia" → ROSALÍA)
+  async findArtist(name: string): Promise<{ name: string; listeners: number } | null> {
+    const key = normalizeName(name);
+    if (!key) return null;
+    const data = await this.call('artist.search', { artist: name, limit: '8' }, 3600);
+    return (
+      list<Json>(data.results?.artistmatches?.artist)
+        .map((a) => ({ name: a.name as string, listeners: Number(a.listeners) || 0 }))
+        .filter((a) => normalizeName(a.name) === key)
+        .sort((x, y) => y.listeners - x.listeners)[0] ?? null
+    );
   }
 
   // Comprueba que una canción existe (con el nombre corregido)
   async trackInfo(artist: string, track: string): Promise<{ name: string; artist: string; listeners: number }> {
     const data = await this.call('track.getInfo', { artist, track, autocorrect: '1' }, 86400);
     const t = data.track as Json;
-    return { name: t.name, artist: t.artist?.name ?? artist, listeners: Number(t.listeners) || 0 };
+    return { name: t.name, artist: await this.solo(t.artist?.name ?? artist), listeners: Number(t.listeners) || 0 };
   }
 
   // ---- Página de un género ----
@@ -320,28 +466,32 @@ export class LastfmService implements OnModuleInit {
   // Artistas de un género por posición (página 1 = los más escuchados), ya comprobados
   async tagArtistsPage(tag: string, page: number, limit: number): Promise<string[]> {
     const data = await this.call('tag.getTopArtists', { tag, limit: String(limit), page: String(page) }, WEEK);
-    return this.onlyGenreArtists(withoutCollabs(list<Json>(data.topartists?.artist).map((a) => a.name as string)), tag);
+    return this.genreSolo(list<Json>(data.topartists?.artist).map((a) => a.name as string), tag);
   }
 
   async tagTopTracks(tag: string, limit: number): Promise<{ name: string; artist: string }[]> {
     const data = await this.call('tag.getTopTracks', { tag, limit: String(limit) }, WEEK);
-    return list<Json>(data.tracks?.track)
-      .map((t) => ({ name: t.name as string, artist: (t.artist?.name ?? '') as string }))
-      .filter((t) => t.name && t.artist);
+    return this.withSolo(
+      list<Json>(data.tracks?.track)
+        .map((t) => ({ name: t.name as string, artist: (t.artist?.name ?? '') as string }))
+        .filter((t) => t.name && t.artist),
+    );
   }
 
   async tagTopAlbums(tag: string, limit: number): Promise<AlbumResult[]> {
     const data = await this.call('tag.getTopAlbums', { tag, limit: String(limit) }, WEEK);
-    return list<Json>(data.albums?.album)
-      .filter((al) => al.name && al.name !== '(null)' && al.artist?.name)
-      .map((al) => ({ name: al.name as string, artist: al.artist.name as string, image: image(al.image) }));
+    return this.withSolo(
+      list<Json>(data.albums?.album)
+        .filter((al) => al.name && al.name !== '(null)' && al.artist?.name)
+        .map((al) => ({ name: al.name as string, artist: al.artist.name as string, image: image(al.image) })),
+    );
   }
 
   // Artistas más escuchados de un género para el test (12, ya comprobados). En caché 24 h.
   async genreArtists(tag: string): Promise<{ artists: string[] }> {
     const data = await this.call('tag.getTopArtists', { tag, limit: '30' }, 86400);
-    const names = withoutCollabs(list<Json>(data.topartists?.artist).map((a) => a.name as string));
-    return { artists: (await this.onlyGenreArtists(names, tag)).slice(0, 12) };
+    const names = list<Json>(data.topartists?.artist).map((a) => a.name as string);
+    return { artists: (await this.genreSolo(names, tag)).slice(0, 12) };
   }
 
   // Last.fm no tiene búsqueda de géneros: se filtra la lista de etiquetas más usadas

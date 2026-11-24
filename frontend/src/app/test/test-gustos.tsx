@@ -6,7 +6,9 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { AnimatePresence, motion } from "motion/react";
 import { inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
+import { FichasIdiomas } from "@/components/idiomas";
 import { GENRES, genreLabel, plain } from "@/lib/genres";
+import { idiomasTexto } from "@/lib/idiomas";
 import { clearAnswers, emptyAnswers, loadAnswers, saveAnswers, toImport, type Energy, type Mode, type TestAnswers } from "@/lib/test-storage";
 import type { SearchResults } from "@/lib/types";
 
@@ -215,17 +217,14 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
     setStep(0);
   }
 
-  // Grupos del paso 2, sin repetir artistas entre grupos: primero los parecidos a los últimos
-  // artistas que has marcado (lo más afinado), después los de cada género
+  // Grupos del paso 2, sin repetir artistas entre grupos: primero los de cada género y debajo los parecidos
+  // a cada artista que marcas. Lo nuevo sale siempre al final, para que no se mueva lo que ya estabas viendo.
   const shown = new Set(a.artists.map((n) => n.toLowerCase()));
   const take = (names: string[] | undefined, max: number) =>
     (names ?? []).filter((n) => !shown.has(n.toLowerCase())).slice(0, max).map((n) => (shown.add(n.toLowerCase()), n));
   const artistGroups = [
-    ...[...a.artists]
-      .reverse()
-      .slice(0, 3)
-      .map((name) => ({ key: `a:${name}`, title: `Parecidos a ${name}`, names: take(bySimilar[name], 6) })),
     ...a.genres.map((g) => ({ key: `g:${g}`, title: `De ${genreLabel(g).toLowerCase()}`, names: take(byGenre[g], 10) })),
+    ...a.artists.map((name) => ({ key: `a:${name}`, title: `Parecidos a ${name}`, names: take(bySimilar[name], 6) })),
   ].filter((grp) => grp.names.length > 0);
   const loadingSuggestions = a.genres.some((g) => !byGenre[g]);
   const excludeTracks = new Set(a.tracks.map((t) => `${t.artist}::${t.name}`.toLowerCase()));
@@ -304,7 +303,7 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
             <>
               <h2 className="text-2xl font-semibold tracking-tight">¿Qué artistas te gustan?</h2>
               <p className="mt-2 text-muted">
-                Según los géneros que has elegido. Cada artista que marques trae otros parecidos. Elige al menos uno; con tres o más, mejor.
+                Según los géneros que has elegido. Cada artista que marques trae otros parecidos, que van saliendo abajo. Elige al menos uno; con tres o más, mejor.
               </p>
 
               {a.artists.length > 0 && (
@@ -393,6 +392,11 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
                   ))}
                 </div>
               </div>
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight">¿En qué idiomas escuchas música?</h2>
+                <p className="mt-2 mb-5 text-muted">Marca uno, varios o todos. Solo te recomendaremos canciones en esos idiomas; lo puedes cambiar cuando quieras.</p>
+                <FichasIdiomas value={a.languages} onChange={(languages) => update({ languages })} />
+              </div>
             </div>
           )}
 
@@ -417,7 +421,7 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
                 <div>
                   <dt className="text-xs tracking-[0.14em] text-muted uppercase">Preferencias</dt>
                   <dd className="mt-1">
-                    {[MODES.find((m) => m.id === a.mode)?.title, EMERGING.find((e) => e.value === a.emerging)?.title, ENERGY.find((e) => e.id === a.energy)?.title]
+                    {[MODES.find((m) => m.id === a.mode)?.title, EMERGING.find((e) => e.value === a.emerging)?.title, ENERGY.find((e) => e.id === a.energy)?.title, `Idiomas: ${idiomasTexto(a.languages)}`]
                       .filter(Boolean)
                       .join(" · ")}
                   </dd>

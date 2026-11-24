@@ -11,6 +11,8 @@ import { fetchUpstream, sendBody } from '../common/upstream.js';
 import { GenresService } from '../genres/genres.service.js';
 import { describeSound } from '../sound/profile.js';
 import { SoundService } from '../sound/sound.service.js';
+import type { Language } from '../language/detect.js';
+import { LanguageService } from '../language/language.service.js';
 import { z } from 'zod';
 import { LastfmService } from './lastfm.service.js';
 import { moreLike } from '../recommendations/more-like.js';
@@ -42,6 +44,7 @@ export class MusicController {
     private readonly prisma: PrismaService,
     private readonly sounds: SoundService,
     private readonly genres: GenresService,
+    private readonly languages: LanguageService,
   ) {}
 
   // Fragmento de 30 s de una canción: redirige al mp3 (Deezer) o 404 si no hay
@@ -95,7 +98,16 @@ export class MusicController {
       ].filter(Boolean);
       dislikedKeys = new Set(dislikes.filter((d) => d.kind !== 'ARTIST').map((d) => `${d.kind}|${trackKey(d.artistName ?? '', d.name)}`));
     }
-    const result = await moreLike(this.lastfm, query.kind, query.artist, query.name, known, query.count + 3);
+    // Con idiomas elegidos se piden más, porque solo quedan los de esos idiomas
+    const selected = user ? ((await this.prisma.user.findUnique({ where: { id: user.id }, select: { languages: true } }))?.languages as Language[] | undefined) ?? [] : [];
+    const result = await moreLike(this.lastfm, query.kind, query.artist, query.name, known, selected.length ? query.count * 3 + 6 : query.count + 3);
+    if (selected.length) {
+      const names = [...(result.tracks ?? []).map((t) => t.artist), ...(result.artists ?? []).map((a) => a.name), ...(result.albums ?? []).map((a) => a.artist)];
+      const filter = await this.languages.filter(selected, names, 6000);
+      result.tracks = result.tracks?.filter((t) => filter.track(t.artist, t.name));
+      result.artists = result.artists?.filter((a) => filter.artist(a.name));
+      result.albums = result.albums?.filter((a) => filter.artist(a.artist));
+    }
     const ok = (kind: string, artist: string, name: string) => !dislikedKeys.has(`${kind}|${trackKey(artist, name)}`);
     return {
       tracks: result.tracks?.filter((t) => ok('TRACK', t.artist, t.name)).slice(0, query.count),

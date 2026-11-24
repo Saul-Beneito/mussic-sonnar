@@ -54,9 +54,10 @@ export class ImportsService {
   private async resolveLine(line: string): Promise<FoundItem | null> {
     const parts = splitLine(line);
     if (parts) {
+      // Se miran los dos órdenes y gana el más escuchado: existe una canción "Nirvana" de un grupo "Lithium"
       const [a, b] = parts;
-      const track = (await this.track(a, b)) ?? (await this.track(b, a));
-      if (track) return track;
+      const options = (await Promise.all([this.track(a, b), this.track(b, a)])).flatMap((t) => (t ? [t] : []));
+      if (options.length) return options.sort((x, y) => y.count - x.count)[0];
     }
     return this.artist(line);
   }
@@ -67,7 +68,7 @@ export class ImportsService {
   }
 
   private async artist(name: string): Promise<FoundItem | null> {
-    const a = await orNull(this.lastfm.artistBrief(name));
+    const a = (await orNull(this.lastfm.findArtist(name))) ?? (await orNull(this.lastfm.artistBrief(name)));
     return a && a.listeners > 0 ? { kind: 'ARTIST', name: a.name, count: a.listeners } : null;
   }
 }

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { newToken, sha256 } from './../src/auth/crypto.js';
+import { LastfmService } from './../src/lastfm/lastfm.service.js';
 import { MailService } from './../src/mail/mail.service.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { SoundProvider } from './../src/sound/sound-provider.js';
@@ -21,6 +22,9 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MailService)
       .useValue({ configured: false, sendPasswordReset: async () => undefined })
+      // Sin llamadas a Last.fm
+      .overrideProvider(LastfmService)
+      .useValue({ artistBrief: async () => Promise.reject(new Error('sin red en los tests')), solo: async (n: string) => (n === 'Kase.O, Rozalén' ? 'Kase.O' : n) })
       // Perfiles de sonido de mentira
       .overrideProvider(SoundProvider)
       .useValue({ artistFeatures: async () => [0.2, 0.3, 0.4].map((energy) => ({ energy, valence: 0.2, danceability: 0.3, acousticness: 0.1, instrumentalness: 0.7, tempo: 110 })) })
@@ -176,6 +180,23 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     await prisma.user.delete({ where: { id: guest.body.user.id } });
   });
 
+  it('una colaboración se guarda a nombre del artista principal, y no se duplica', async () => {
+    const server = app.getHttpServer();
+    const guest = await request(server).post('/auth/guest').expect(200);
+    const cookie = cookieFrom(guest);
+    const song = { kind: 'TRACK', name: 'Mazas y Catapultas', artistName: 'Kase.O, Rozalén' };
+    for (const path of ['tastes', 'favorites']) {
+      const { body } = await request(server).post(`/me/${path}`).set('Cookie', cookie).send(song).expect(201);
+      expect(body.item.artistName).toBe('Kase.O');
+      await request(server).post(`/me/${path}`).set('Cookie', cookie).send({ ...song, artistName: 'Kase.O' }).expect(201);
+      expect((await request(server).get(`/me/${path}`).set('Cookie', cookie).expect(200)).body.items).toHaveLength(1);
+    }
+    await request(server).post('/me/import').set('Cookie', cookie).send({ tastes: [{ kind: 'ARTIST', name: 'Kase.O, Rozalén' }, { kind: 'ARTIST', name: 'Kase.O' }] }).expect(201);
+    const artists = (await request(server).get('/me/tastes').set('Cookie', cookie).expect(200)).body.items.filter((t: { kind: string }) => t.kind === 'ARTIST');
+    expect(artists.map((t: { name: string }) => t.name)).toEqual(['Kase.O']);
+    await prisma.user.delete({ where: { id: guest.body.user.id } });
+  });
+
   it('importar: guarda el origen, no duplica y se puede quitar de una vez', async () => {
     const server = app.getHttpServer();
     const guest = await request(server).post('/auth/guest').expect(200);
@@ -205,6 +226,66 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     const bad = await request(server).post('/me/import/lastfm').set('Cookie', cookie).send({ user: 'https://last.fm/user/x' }).expect(400);
     expect(bad.body.message).toContain('no es válido');
     await request(server).post('/me/import/resolve').send({ lines: ['x'] }).expect(401);
+    await prisma.user.delete({ where: { id: guest.body.user.id } });
+  });
+
+  it('playlists: crear, añadir sin repetir, ordenar, quitar, y solo las propias', async () => {
+    const server = app.getHttpServer();
+    const guest = await request(server).post('/auth/guest').expect(200);
+    const cookie = cookieFrom(guest);
+    const song = (name: string, artist = 'Nirvana') => ({ name, artist });
+    await request(server).post('/me/playlists').send({ name: 'x' }).expect(401);
+    await request(server).post('/me/playlists').set('Cookie', cookie).send({ name: '  ' }).expect(400);
+
+    const p = (await request(server).post('/me/playlists').set('Cookie', cookie).send({ name: 'Mía', songs: [song('Lithium'), song('Polly')] }).expect(201)).body;
+    expect(p.items.map((i: { name: string }) => i.name)).toEqual(['Lithium', 'Polly']);
+    const add = await request(server).post(`/me/playlists/${p.id}/items`).set('Cookie', cookie).send({ songs: [song('LITHIUM (Live)'), song('Alison', 'Slowdive')] }).expect(201);
+    expect(add.body.added).toBe(1);
+    let full = (await request(server).get(`/me/playlists/${p.id}`).set('Cookie', cookie).expect(200)).body;
+    const ids = full.items.map((i: { id: string }) => i.id);
+    await request(server).put(`/me/playlists/${p.id}/order`).set('Cookie', cookie).send({ ids: [ids[2], ids[0]] }).expect(400);
+    await request(server).put(`/me/playlists/${p.id}/order`).set('Cookie', cookie).send({ ids: [ids[2], ids[0], ids[1]] }).expect(204);
+    await request(server).delete(`/me/playlists/${p.id}/items/${ids[0]}`).set('Cookie', cookie).expect(204);
+    await request(server).patch(`/me/playlists/${p.id}`).set('Cookie', cookie).send({ name: 'Otra' }).expect(204);
+    full = (await request(server).get(`/me/playlists/${p.id}`).set('Cookie', cookie).expect(200)).body;
+    expect(full).toMatchObject({ name: 'Otra' });
+    expect(full.items.map((i: { name: string }) => i.name)).toEqual(['Alison', 'Polly']);
+
+    // Otro usuario no la ve ni la toca
+    const other = cookieFrom(await request(server).post('/auth/login').send({ email, password }).expect(200));
+    await request(server).get(`/me/playlists/${p.id}`).set('Cookie', other).expect(404);
+    await request(server).delete(`/me/playlists/${p.id}`).set('Cookie', other).expect(404);
+    await request(server).post(`/me/playlists/${p.id}/items`).set('Cookie', other).send({ songs: [song('x')] }).expect(404);
+
+    // Al iniciar sesión siendo invitado, pasa a la cuenta
+    const merged = cookieFrom(await request(server).post('/auth/login').set('Cookie', cookie).send({ email, password }).expect(200));
+    const list = (await request(server).get('/me/playlists').set('Cookie', merged).expect(200)).body.items;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ name: 'Otra', count: 2, artists: ['Slowdive', 'Nirvana'] });
+    await request(server).delete(`/me/playlists/${p.id}`).set('Cookie', merged).expect(204);
+  });
+
+  it('estadísticas y ajuste de aprender de los me gusta', async () => {
+    const server = app.getHttpServer();
+    const guest = await request(server).post('/auth/guest').expect(200);
+    const cookie = cookieFrom(guest);
+    const stats = (await request(server).get('/me/stats').set('Cookie', cookie).expect(200)).body;
+    expect(stats).toMatchObject({ recommended: 0, discoveredTotal: 0, emergingShare: null, genres: [], learning: { active: false, enabled: true } });
+    await request(server).patch('/me/settings').set('Cookie', cookie).send({ learnFromLikes: false }).expect(200);
+    expect((await request(server).get('/me/settings').set('Cookie', cookie).expect(200)).body).toEqual({ learnFromLikes: false, languages: [] });
+
+    // Idiomas: varios, sin repetir; uno que no existe se rechaza
+    await request(server).patch('/me/settings').set('Cookie', cookie).send({ languages: ['es', 'ca', 'es'] }).expect(200);
+    expect((await request(server).get('/me/settings').set('Cookie', cookie).expect(200)).body).toEqual({ learnFromLikes: false, languages: ['es', 'ca'] });
+    await request(server).patch('/me/settings').set('Cookie', cookie).send({ languages: ['klingon'] }).expect(400);
+    await request(server).patch('/me/settings').set('Cookie', cookie).send({ languages: [] }).expect(200);
+
+    // Un artista recomendado al que después se le da me gusta es un descubrimiento
+    await prisma.shownRecommendation.create({ data: { userId: guest.body.user.id, artistKey: 'artistae2edescubierto', modes: ['fuera'], listeners: 5000 } });
+    await request(server).post('/me/favorites').set('Cookie', cookie).send({ kind: 'TRACK', name: 'x', artistName: 'Artista E2E Descubierto' }).expect(201);
+    const after = (await request(server).get('/me/stats').set('Cookie', cookie).expect(200)).body;
+    expect(after.discovered).toEqual([{ name: 'Artista E2E Descubierto', emerging: true }]);
+    expect(after.modes.find((m: { mode: string }) => m.mode === 'fuera')).toMatchObject({ likes: 1, dislikes: 0 });
     await prisma.user.delete({ where: { id: guest.body.user.id } });
   });
 

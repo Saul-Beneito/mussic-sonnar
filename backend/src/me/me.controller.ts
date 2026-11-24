@@ -7,6 +7,7 @@ import {
   HttpCode,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -15,7 +16,10 @@ import {
 import { z } from 'zod';
 import type { PublicUser } from '../auth/auth.service.js';
 import { CurrentUser, SessionGuard } from '../auth/session.js';
+import { InsightsService } from '../insights/insights.service.js';
 import { ImportsService } from '../imports/imports.service.js';
+import { LANGUAGES } from '../language/detect.js';
+import { LastfmService } from '../lastfm/lastfm.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RecommendationsService } from '../recommendations/recommendations.service.js';
 import { Throttle } from '@nestjs/throttler';
@@ -47,6 +51,7 @@ const ImportSchema = z.object({
     .array(z.object({ kind: z.enum(['ARTIST', 'TRACK', 'GENRE']), name: text, artistName: text.optional() }))
     .max(60, 'Demasiados gustos en el test'),
   preferences: PreferencesSchema.optional(),
+  languages: z.lazy(() => Languages).optional(),
   source: z.enum(['MANUAL', 'LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']).default('MANUAL'),
 });
 
@@ -60,6 +65,10 @@ const LastfmSchema = z.object({
 const ResolveSchema = z.object({
   lines: z.array(z.string().trim().min(1).max(300)).min(1, 'Escribe al menos un artista o una canción').max(60, 'Como mucho 60 líneas cada vez'),
 });
+const Languages = z.array(z.enum(LANGUAGES)).max(LANGUAGES.length).transform((l) => [...new Set(l)]);
+const SettingsSchema = z.object({ learnFromLikes: z.boolean().optional(), languages: Languages.optional() });
+const settingsFields = { learnFromLikes: true, languages: true } as const;
+const ProgressQuery = z.object({ job: z.string().max(40).optional(), since: z.coerce.number().int().min(-1).default(-1) });
 const SourceQuery = z.object({ source: z.enum(['LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']) });
 
 const MAX_TASTES = 300;
@@ -81,9 +90,33 @@ export class MeController {
     private readonly prisma: PrismaService,
     private readonly recommendations: RecommendationsService,
     private readonly imports: ImportsService,
+    private readonly insights: InsightsService,
+    private readonly lastfm: LastfmService,
   ) {}
 
+  // Se guarda a nombre del artista principal: "Kase.O, Rozalén" → Kase.O
+  private async solo<T extends { kind: string; name: string; artistName?: string }>(item: T): Promise<T> {
+    if (item.kind === 'ARTIST') return { ...item, name: await this.lastfm.solo(item.name) };
+    return item.artistName && item.kind !== 'GENRE' ? { ...item, artistName: await this.lastfm.solo(item.artistName) } : item;
+  }
+
+
   // Recomendaciones en los tres modos (también para invitados)
+  // Secciones extra: más cuantos más datos hay
+  @Get('recommendations/more')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  more(@CurrentUser() user: PublicUser) {
+    return this.recommendations.more(user.id);
+  }
+
+  // Lo mismo, pero contesta con lo que ya tenga: la página lo va enseñando y vuelve a preguntar
+  @Get('recommendations/progress')
+  // Las peticiones llegan desde el proxy de Next (misma IP para todos)
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
+  progress(@CurrentUser() user: PublicUser, @Query({ schema: ProgressQuery }) query: z.infer<typeof ProgressQuery>) {
+    return this.recommendations.progress(user.id, query.job, query.since);
+  }
+
   @Get('recommendations')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   recommend(@CurrentUser() user: PublicUser) {
@@ -97,6 +130,23 @@ export class MeController {
     return this.recommendations.userSound(user.id);
   }
 
+  // Estadísticas, evolución de los gustos y lo aprendido de sus opiniones
+  @Get('stats')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  stats(@CurrentUser() user: PublicUser) {
+    return this.insights.stats(user.id);
+  }
+
+  @Get('settings')
+  async settings(@CurrentUser() user: PublicUser) {
+    return this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: settingsFields });
+  }
+
+  @Patch('settings')
+  async saveSettings(@CurrentUser() user: PublicUser, @Body({ schema: SettingsSchema }) body: z.infer<typeof SettingsSchema>) {
+    return this.prisma.user.update({ where: { id: user.id }, data: body, select: settingsFields });
+  }
+
   @Get('tastes')
   async tastes(@CurrentUser() user: PublicUser) {
     const items = await this.prisma.taste.findMany({ where: { userId: user.id }, select: tasteFields, orderBy: { createdAt: 'asc' } });
@@ -104,7 +154,8 @@ export class MeController {
   }
 
   @Post('tastes')
-  async addTaste(@CurrentUser() user: PublicUser, @Body({ schema: TasteSchema }) body: z.infer<typeof TasteSchema>) {
+  async addTaste(@CurrentUser() user: PublicUser, @Body({ schema: TasteSchema }) sent: z.infer<typeof TasteSchema>) {
+    const body = await this.solo(sent);
     if ((await this.prisma.taste.count({ where: { userId: user.id } })) >= MAX_TASTES) {
       throw new BadRequestException(`Puedes guardar hasta ${MAX_TASTES} gustos`);
     }
@@ -170,7 +221,8 @@ export class MeController {
   async import(@CurrentUser() user: PublicUser, @Body({ schema: ImportSchema }) body: z.infer<typeof ImportSchema>) {
     const now = Date.now();
     const current = await this.prisma.taste.count({ where: { userId: user.id } });
-    const rows = body.tastes
+    const tastes = await Promise.all(body.tastes.map((t) => this.solo(t)));
+    const rows = tastes
       .filter((t) => t.kind !== 'TRACK' || t.artistName)
       .slice(0, Math.max(0, MAX_TASTES - current))
       .map((t, i) => {
@@ -180,9 +232,11 @@ export class MeController {
         return { userId: user.id, kind: t.kind, name, artistName, key: itemKey(name, artistName), source: body.source, createdAt: new Date(now - i) };
       });
     const { count } = await this.prisma.taste.createMany({ data: rows, skipDuplicates: true });
-    if (body.preferences) {
-      await this.prisma.user.update({ where: { id: user.id }, data: { preferences: body.preferences } });
+    if (body.preferences || body.languages) {
+      await this.prisma.user.update({ where: { id: user.id }, data: { preferences: body.preferences, languages: body.languages } });
     }
+    // Que al llegar a Descubrir ya esté empezado
+    void this.recommendations.warm(user.id);
     return { imported: count };
   }
 
@@ -193,7 +247,8 @@ export class MeController {
   }
 
   @Post('favorites')
-  async addFavorite(@CurrentUser() user: PublicUser, @Body({ schema: FavoriteSchema }) body: z.infer<typeof FavoriteSchema>) {
+  async addFavorite(@CurrentUser() user: PublicUser, @Body({ schema: FavoriteSchema }) sent: z.infer<typeof FavoriteSchema>) {
+    const body = await this.solo(sent);
     if ((await this.prisma.favorite.count({ where: { userId: user.id } })) >= MAX_FAVORITES) {
       throw new BadRequestException(`Puedes guardar hasta ${MAX_FAVORITES} favoritos`);
     }
@@ -218,7 +273,8 @@ export class MeController {
   }
 
   @Post('dislikes')
-  async addDislike(@CurrentUser() user: PublicUser, @Body({ schema: FavoriteSchema }) body: z.infer<typeof FavoriteSchema>) {
+  async addDislike(@CurrentUser() user: PublicUser, @Body({ schema: FavoriteSchema }) sent: z.infer<typeof FavoriteSchema>) {
+    const body = await this.solo(sent);
     if ((await this.prisma.dislike.count({ where: { userId: user.id } })) >= MAX_FAVORITES) {
       throw new BadRequestException(`Puedes marcar hasta ${MAX_FAVORITES} cosas que no te gustan`);
     }

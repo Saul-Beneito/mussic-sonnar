@@ -7,6 +7,7 @@ import { api } from "@/lib/api-client";
 import { albumHref, artistHref } from "@/lib/types";
 import { ArtistImage } from "./artist-image";
 import { BotonGuardar, LIKED_EVENT, type LikedDetail } from "./boton-guardar";
+import { BotonPlaylist } from "./boton-playlist";
 import { BotonPreview, stopPreview } from "./boton-preview";
 import { Portada } from "./portada";
 
@@ -124,6 +125,13 @@ export function SugerenciasTras({
                   ×
                 </button>
               </div>
+
+              {/* En móvil no cabe el botón de playlist en cada fila: aquí se puede añadir la canción que gustó */}
+              {kind === "TRACK" && (
+                <p className="mt-2 flex items-center gap-2 text-xs text-muted">
+                  <BotonPlaylist name={name} artist={artistName} /> Añadir {label} a una playlist
+                </p>
+              )}
 
               {!data && !failed && <p className="mt-3 text-sm text-muted">Buscando…</p>}
               {failed && <p className="mt-3 text-sm text-muted">No hemos encontrado nada parecido esta vez.</p>}

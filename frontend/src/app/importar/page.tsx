@@ -22,7 +22,7 @@ async function Contenido() {
 export default function ImportarPage() {
   return (
     <main className="mx-auto w-full max-w-4xl px-4 pb-16 sm:px-6">
-      <PageHeader title="Importar mis gustos" subtitle="Trae lo que ya escuchas y elige qué añadir a tu perfil. No hace falta dar ninguna contraseña." demo={false} />
+      <PageHeader title="Importar mis gustos" subtitle="Trae lo que ya escuchas y elige qué añadir a tu perfil. No hace falta dar ninguna contraseña." />
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-surface" />}>
         <Contenido />
       </Suspense>

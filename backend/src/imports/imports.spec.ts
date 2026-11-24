@@ -13,13 +13,19 @@ describe('splitLine', () => {
 });
 
 describe('ImportsService', () => {
-  const tracks: Record<string, string> = { 'nirvana|lithium': 'Lithium' };
+  // También existe la canción "Nirvana" de un grupo "Lithium", pero nadie la escucha
+  const tracks: Record<string, { name: string; artist: string; listeners: number }> = {
+    'nirvana|lithium': { name: 'Lithium', artist: 'Nirvana', listeners: 1000 },
+    'lithium|nirvana': { name: 'Nirvana', artist: 'Lithium', listeners: 4 },
+  };
   const artists = ['Nirvana', 'M-Clan', 'Simon - Garfunkel'];
   const lastfm = {
     trackInfo: async (artist: string, name: string) => {
-      if (!tracks[`${artist}|${name}`.toLowerCase()]) throw new NotFoundException();
-      return { name: 'Lithium', artist: 'Nirvana', listeners: 10 };
+      const t = tracks[`${artist}|${name}`.toLowerCase()];
+      if (!t) throw new NotFoundException();
+      return t;
     },
+    findArtist: async (name: string) => (name === 'rosalia' ? { name: 'ROSALÍA', listeners: 2_000_000 } : null),
     artistBrief: async (name: string) => {
       const a = artists.find((x) => x.toLowerCase() === name.toLowerCase());
       if (!a) throw new NotFoundException();
@@ -28,13 +34,13 @@ describe('ImportsService', () => {
   } as unknown as LastfmService;
 
   it('reconoce artistas y canciones en cualquier orden, sin repetir, y dice qué no ha encontrado', async () => {
-    const r = await new ImportsService(lastfm).resolve(['nirvana', 'Nirvana - Lithium', 'Lithium - Nirvana', 'm-clan', 'Simon - Garfunkel', 'zzz']);
-    expect(r.found.map((f) => `${f.kind} ${f.name}`)).toEqual(['ARTIST Nirvana', 'TRACK Lithium', 'ARTIST M-Clan', 'ARTIST Simon - Garfunkel']);
+    const r = await new ImportsService(lastfm).resolve(['nirvana', 'Nirvana - Lithium', 'Lithium - Nirvana', 'm-clan', 'Simon - Garfunkel', 'rosalia', 'zzz']);
+    expect(r.found.map((f) => `${f.kind} ${f.name}`)).toEqual(['ARTIST Nirvana', 'TRACK Lithium', 'ARTIST M-Clan', 'ARTIST Simon - Garfunkel', 'ARTIST ROSALÍA']);
     expect(r.missing).toEqual(['zzz']);
   });
 
   it('si el servicio no responde, avisa en vez de decir que no existe', async () => {
-    const down = { artistBrief: async () => Promise.reject(new BadGatewayException('no responde')) } as unknown as LastfmService;
+    const down = { findArtist: async () => Promise.reject(new BadGatewayException('no responde')), artistBrief: async () => Promise.reject(new BadGatewayException('no responde')) } as unknown as LastfmService;
     await expect(new ImportsService(down).resolve(['Nirvana'])).rejects.toThrow('no responde');
   });
 });

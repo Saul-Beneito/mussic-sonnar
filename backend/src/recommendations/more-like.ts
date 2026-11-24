@@ -45,7 +45,7 @@ export async function moreLike(
   const knownSet = new Set(known.map(normalizeName));
   const similarArtists = async (exclude: string[]) => {
     const used = new Set([normalizeName(artist), ...knownSet, ...exclude.map(normalizeName)]);
-    return (await lastfm.similarArtists(artist, 12).catch(() => [])).filter((a) => !used.has(normalizeName(a.name)));
+    return (await lastfm.similarArtists(artist, Math.max(12, count * 3)).catch(() => [])).filter((a) => !used.has(normalizeName(a.name)));
   };
 
   if (kind === 'ARTIST') {

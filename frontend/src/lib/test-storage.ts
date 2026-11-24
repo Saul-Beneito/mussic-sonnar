@@ -13,12 +13,13 @@ export interface TestAnswers {
   mode: Mode | null;
   emerging: number | null;
   energy: Energy | null;
+  languages: string[]; // vacío = todos
   finished: boolean;
 }
 
 const KEY = "mussic-test-v1";
 
-export const emptyAnswers: TestAnswers = { genres: [], artists: [], tracks: [], mode: null, emerging: null, energy: null, finished: false };
+export const emptyAnswers: TestAnswers = { genres: [], artists: [], tracks: [], mode: null, emerging: null, energy: null, languages: [], finished: false };
 
 export function loadAnswers(): TestAnswers | null {
   try {
@@ -53,6 +54,7 @@ export function toImport(a: TestAnswers) {
       ...a.tracks.map((t) => ({ kind: "TRACK", name: t.name, artistName: t.artist })),
     ],
     preferences: a.mode && a.energy && a.emerging !== null ? { mode: a.mode, emerging: a.emerging, energy: a.energy } : undefined,
+    languages: a.languages,
   };
 }
 

@@ -15,8 +15,8 @@ export function interleave<T extends { source: string }>(items: T[]): T[] {
   return out;
 }
 
-// Después de los gustos, como mucho 3 me gusta (con sitio reservado para 2)
-export function pickSeeds(tastes: { name: string; source: string }[], liked: string[], max: number): string[] {
+// Después de los gustos, unos pocos me gusta (3, o más cuando ya se sabe mucho de ti), con sitio reservado para 2
+export function pickSeeds(tastes: { name: string; source: string }[], liked: string[], max: number, maxLikes = MAX_LIKES): string[] {
   const norm = (s: string) => s.trim().toLowerCase();
   const unique = (names: string[], skip = new Set<string>()) =>
     names.filter((n) => {
@@ -26,6 +26,6 @@ export function pickSeeds(tastes: { name: string; source: string }[], liked: str
       return true;
     });
   const names = unique(interleave(tastes).map((t) => t.name));
-  const likes = unique(liked, new Set(names.map(norm))).slice(0, MAX_LIKES);
+  const likes = unique(liked, new Set(names.map(norm))).slice(0, maxLikes);
   return [...names.slice(0, max - Math.min(RESERVED_LIKES, likes.length)), ...likes].slice(0, max);
 }

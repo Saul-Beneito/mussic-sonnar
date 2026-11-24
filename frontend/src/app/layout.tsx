@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
+import { DialogoPlaylist } from "@/components/dialogo-playlist";
 import { SiteHeader } from "@/components/site-header";
 import { getCurrentUser } from "@/lib/api-server";
 import "./globals.css";
@@ -32,8 +33,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Cabecera />
         </Suspense>
         <div className="flex flex-1 flex-col pb-20 md:pb-0">{children}</div>
+        <Suspense>
+          <DialogoPlaylist />
+        </Suspense>
         <footer className="hidden border-t border-line py-6 text-center text-xs text-muted md:block">
-          Mussic Sonnar · lo marcado como <span className="text-accent-soft">DEMO</span> son datos de prueba
+          Mussic Sonnar
         </footer>
       </body>
     </html>

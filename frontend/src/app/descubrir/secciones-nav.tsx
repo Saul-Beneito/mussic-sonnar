@@ -3,15 +3,16 @@
 import { useEffect, useState } from "react";
 
 export interface Seccion {
-  id: "artistas" | "canciones" | "albumes";
+  id: "artistas" | "canciones" | "albumes" | "mas";
   label: string;
-  count: number;
+  count?: number;
 }
 
 const ICONS: Record<Seccion["id"], string> = {
   // Persona con micrófono, nota musical y disco
   artistas: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m-7 9c0-3.3 3.1-6 7-6s7 2.7 7 6M17 4l3 3m-1.5-4.5L21 5l-4 4-2.5-2.5z",
   canciones: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0m11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  mas: "M12 5v14M5 12h14",
   albumes: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5",
 };
 
@@ -64,7 +65,9 @@ export function SeccionesNav({ secciones }: { secciones: Seccion[] }) {
                   <path d={ICONS[s.id]} />
                 </svg>
                 <span>{s.label}</span>
-                <span className={`hidden rounded-full px-2 py-0.5 text-xs tabular-nums sm:inline ${on ? "bg-accent/30 text-accent-soft" : "bg-white/5"}`}>{s.count}</span>
+                {s.count !== undefined && (
+                  <span className={`hidden rounded-full px-2 py-0.5 text-xs tabular-nums sm:inline ${on ? "bg-accent/30 text-accent-soft" : "bg-white/5"}`}>{s.count}</span>
+                )}
               </a>
             </li>
           );

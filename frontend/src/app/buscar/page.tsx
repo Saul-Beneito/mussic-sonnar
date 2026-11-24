@@ -141,7 +141,7 @@ async function Resultados({ searchParams }: { searchParams: PageProps<"/buscar">
 export default function BuscarPage({ searchParams }: PageProps<"/buscar">) {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
-      <PageHeader title="Buscar" subtitle="Artistas, canciones, álbumes y géneros. Pulsa el corazón para guardar en favoritos." demo={false} />
+      <PageHeader title="Buscar" subtitle="Artistas, canciones, álbumes y géneros. Pulsa el corazón para guardar en favoritos." />
       <Suspense fallback={<div className={`${inputClass} h-12 max-w-xl`} />}>
         <Resultados searchParams={searchParams} />
       </Suspense>

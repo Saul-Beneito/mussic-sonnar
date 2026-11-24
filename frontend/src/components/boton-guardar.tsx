@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api-client";
 import { itemKey, type SavedItem } from "@/lib/types";
+import { BotonPlaylist } from "./boton-playlist";
 
 export const LIKED_EVENT = "mussic:liked";
 export interface LikedDetail {
@@ -50,6 +51,7 @@ const subscribe = (l: () => void) => {
 const emptyDislikes = new Map<string, string>();
 
 // Botón de corazón (favoritos) o de "+" (gustos). Guarda o quita en el backend.
+// Con las canciones va también el de añadir a una playlist (en móvil solo si `playlist="siempre"`, no cabe).
 // Con los favoritos va al lado el botón de "no me gusta" (salvo `noMeGusta={false}`).
 // Sin sesión, lleva a iniciar sesión y vuelve a la misma página.
 export function BotonGuardar(props: {
@@ -61,10 +63,14 @@ export function BotonGuardar(props: {
   loggedIn: boolean;
   size?: "sm" | "md";
   noMeGusta?: boolean;
+  playlist?: "siempre" | "no";
 }) {
   if (props.list === "favorites" && props.noMeGusta !== false) {
     return (
       <span className="inline-flex shrink-0 items-center gap-1.5">
+        {props.kind === "TRACK" && props.artistName && props.playlist !== "no" && (
+          <BotonPlaylist name={props.name} artist={props.artistName} size={props.size} className={props.playlist === "siempre" ? "grid" : "hidden sm:grid"} />
+        )}
         <Corazon {...props} />
         <NoMeGusta kind={props.kind} name={props.name} artistName={props.artistName} loggedIn={props.loggedIn} size={props.size} />
       </span>

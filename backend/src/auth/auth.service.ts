@@ -161,9 +161,14 @@ export class AuthService {
         skipDuplicates: true,
       }),
       this.prisma.shownRecommendation.createMany({
-        data: shown.map(({ artistKey, firstShownAt, lastShownAt }) => ({ userId, artistKey, firstShownAt, lastShownAt })),
+        data: shown.map((s) => ({ ...s, userId })),
         skipDuplicates: true,
       }),
+      // Las playlists pasan enteras a la cuenta
+      this.prisma.playlist.updateMany({ where: { userId: guestId }, data: { userId } }),
+      ...(guest.languages.length > 0 && target.languages.length === 0
+        ? [this.prisma.user.update({ where: { id: userId }, data: { languages: guest.languages } })]
+        : []),
       ...(guest.preferences && !target.preferences
         ? [this.prisma.user.update({ where: { id: userId }, data: { preferences: guest.preferences } })]
         : []),

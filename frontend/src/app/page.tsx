@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { DemoBadge } from "@/components/ui";
 import { FadeIn } from "@/components/fade-in";
 import { SynthwaveHero } from "@/components/synthwave-hero";
 
@@ -15,10 +14,7 @@ export default function Home() {
       <SynthwaveHero />
 
       <section className="relative mx-auto max-w-6xl px-4 pt-16 pb-20 sm:px-6">
-        <div className="mb-6 flex items-center gap-3">
-          <h2 className="text-xs font-medium tracking-[0.14em] text-muted uppercase">Cómo funciona</h2>
-          <DemoBadge />
-        </div>
+        <h2 className="mb-6 text-xs font-medium tracking-[0.14em] text-muted uppercase">Cómo funciona</h2>
         <div className="grid gap-4 md:grid-cols-3">
           {steps.map((s, i) => (
             <FadeIn key={s.n} delay={i * 0.08}>

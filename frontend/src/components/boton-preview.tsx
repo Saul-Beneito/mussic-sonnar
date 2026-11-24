@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 // Fragmento de 30 s de una canción. Hay un único reproductor para toda la web:
-// al empezar otra canción, la anterior se para.
+// al empezar otra canción, la anterior se para. También puede ir pasando por una lista (playAll).
 
 type Status = "loading" | "playing" | "paused";
 interface PlayerState {
@@ -11,9 +11,16 @@ interface PlayerState {
   status: Status;
   progress: number; // 0 a 1
   missing: ReadonlySet<string>; // canciones sin fragmento
+  queue: boolean; // se está escuchando una lista seguida
 }
 
-let state: PlayerState = { key: null, status: "paused", progress: 0, missing: new Set() };
+export interface QueueItem {
+  artist: string;
+  track: string;
+}
+
+let state: PlayerState = { key: null, status: "paused", progress: 0, missing: new Set(), queue: false };
+let pending: QueueItem[] = []; // lo que queda de la lista
 let audio: HTMLAudioElement | null = null;
 const listeners = new Set<() => void>();
 
@@ -28,14 +35,42 @@ function getAudio() {
   audio.preload = "none";
   audio.addEventListener("playing", () => set({ status: "playing" }));
   audio.addEventListener("pause", () => set({ status: "paused" }));
-  audio.addEventListener("ended", () => set({ status: "paused", progress: 0, key: null }));
+  audio.addEventListener("ended", () => (state.queue ? next() : set({ status: "paused", progress: 0, key: null })));
   audio.addEventListener("timeupdate", () => {
     if (audio && audio.duration) set({ progress: audio.currentTime / audio.duration });
   });
   audio.addEventListener("error", () => {
-    if (state.key) set({ missing: new Set([...state.missing, state.key]), key: null, status: "paused", progress: 0 });
+    if (!state.key) return;
+    set({ missing: new Set([...state.missing, state.key]), key: null, status: "paused", progress: 0 });
+    if (state.queue) next();
   });
   return audio;
+}
+
+const keyOf = (i: QueueItem) => `${i.artist}::${i.track}`;
+const srcOf = (i: QueueItem) => `/api/music/preview?artist=${encodeURIComponent(i.artist)}&track=${encodeURIComponent(i.track)}`;
+
+function start(key: string, src: string) {
+  const a = getAudio();
+  a.pause();
+  set({ key, status: "loading", progress: 0 });
+  a.src = src;
+  void a.play().catch(() => undefined); // el evento "error" marca la canción sin fragmento
+}
+
+// Siguiente de la lista (saltando las que ya se sabe que no tienen fragmento)
+function next() {
+  let item = pending.shift();
+  while (item && state.missing.has(keyOf(item))) item = pending.shift();
+  if (item) start(keyOf(item), srcOf(item));
+  else set({ queue: false, key: null, status: "paused", progress: 0 });
+}
+
+// Escucha una lista seguida, un fragmento detrás de otro
+export function playAll(items: QueueItem[]) {
+  pending = [...items];
+  set({ queue: true });
+  next();
 }
 
 function toggle(key: string, src: string) {
@@ -45,14 +80,16 @@ function toggle(key: string, src: string) {
     else a.pause();
     return;
   }
-  a.pause();
-  set({ key, status: "loading", progress: 0 });
-  a.src = src;
-  void a.play().catch(() => undefined); // el evento "error" marca la canción sin fragmento
+  // Elegir otra canción a mano corta la lista
+  pending = [];
+  set({ queue: false });
+  start(key, src);
 }
 
 // Para el fragmento que esté sonando (se usa al cambiar de página)
 export function stopPreview() {
+  pending = [];
+  if (state.queue) set({ queue: false });
   if (audio && !audio.paused) audio.pause();
   if (state.key) set({ key: null, status: "paused", progress: 0 });
 }
@@ -61,7 +98,16 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-const serverState: PlayerState = { key: null, status: "paused", progress: 0, missing: new Set() };
+const serverState: PlayerState = { key: null, status: "paused", progress: 0, missing: new Set(), queue: false };
+
+// Qué está sonando, para marcarlo en una lista
+export function usePlaying(): { key: string | null; queue: boolean } {
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => serverState,
+  );
+}
 
 // `available={false}`: ya se sabe que no hay fragmento (el botón sale apagado desde el principio)
 export function BotonPreview({
@@ -80,7 +126,7 @@ export function BotonPreview({
     () => state,
     () => serverState,
   );
-  const key = `${artist}::${track}`;
+  const key = keyOf({ artist, track });
   const mine = s.key === key;
   const missing = available === false || s.missing.has(key);
   const playing = mine && s.status === "playing";
@@ -93,7 +139,7 @@ export function BotonPreview({
   return (
     <button
       type="button"
-      onClick={() => toggle(key, `/api/music/preview?artist=${encodeURIComponent(artist)}&track=${encodeURIComponent(track)}`)}
+      onClick={() => toggle(key, srcOf({ artist, track }))}
       disabled={missing}
       aria-label={label}
       aria-pressed={playing}

@@ -14,16 +14,20 @@ datasource db {
 
 // Cuenta de usuario.
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
+  id             String   @id @default(uuid()) @db.Uuid
   // Los invitados no tienen email ni contraseña hasta que se registran
-  email        String?  @unique
-  passwordHash String?  @map("password_hash")
-  isGuest      Boolean  @default(false) @map("is_guest")
-  name         String?
+  email          String?  @unique
+  passwordHash   String?  @map("password_hash")
+  isGuest        Boolean  @default(false) @map("is_guest")
+  name           String?
   // Respuestas del test de gustos que no son artistas, canciones ni géneros (modo, emergentes, energía)
-  preferences  Json?
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  preferences    Json?
+  // Si sus favoritos cambian sus recomendaciones (se puede apagar en Ajustes)
+  learnFromLikes Boolean  @default(true) @map("learn_from_likes")
+  // Idiomas en los que quiere recomendaciones (vacío = todos)
+  languages      String[] @default([])
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
   sessions       Session[]
   passwordResets PasswordReset[]
@@ -31,6 +35,7 @@ model User {
   favorites      Favorite[]
   dislikes       Dislike[]
   shown          ShownRecommendation[]
+  playlists      Playlist[]
 
   @@map("users")
 }
@@ -159,6 +164,17 @@ model ArtistSound {
   @@map("artist_sounds")
 }
 
+// En qué idiomas canta un artista (deducido de sus títulos y etiquetas). `main` vacío = no se sabe.
+model ArtistLanguage {
+  key       String   @id
+  name      String
+  main      String?
+  others    String[] @default([])
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("artist_languages")
+}
+
 // Respuestas de las APIs musicales. Las caducadas se conservan un tiempo por si la API no responde.
 model ApiCache {
   key       String   @id
@@ -175,9 +191,46 @@ model ShownRecommendation {
   artistKey    String   @map("artist_key")
   firstShownAt DateTime @default(now()) @map("first_shown_at")
   lastShownAt  DateTime @default(now()) @map("last_shown_at")
+  // En qué modos salió y cuánto puntuó en cada criterio (para aprender de sus opiniones)
+  modes        String[] @default([])
+  genre        Float?
+  musical      Float?
+  related      Float?
+  discovery    Float?
+  listeners    Int?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, artistKey])
   @@map("shown_recommendations")
+}
+
+// Playlists del usuario
+model Playlist {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items PlaylistItem[]
+
+  @@index([userId])
+  @@map("playlists")
+}
+
+model PlaylistItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  playlistId String   @map("playlist_id") @db.Uuid
+  name       String
+  artistName String   @map("artist_name")
+  key        String
+  position   Int
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, key])
+  @@map("playlist_items")
 }

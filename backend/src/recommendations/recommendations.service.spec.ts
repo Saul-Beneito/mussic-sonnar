@@ -3,6 +3,10 @@ import type { LastfmService } from '../lastfm/lastfm.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SoundProfile } from '../sound/profile.js';
 import { soundKey, type SoundService } from '../sound/sound.service.js';
+import type { InsightsService } from '../insights/insights.service.js';
+import { learn } from '../insights/learning.js';
+import type { Language } from '../language/detect.js';
+import { makeFilter, type LanguageService } from '../language/language.service.js';
 import { RecommendationsService } from './recommendations.service.js';
 
 // Criterio de "terminada" de la Fase 3: con 3 artistas de partida salen recomendaciones distintas en
@@ -18,10 +22,11 @@ const artists = Array.from({ length: 60 }, (_, i) => ({
 const seeds = ['Semilla A', 'Semilla B', 'Semilla C'];
 const sound = (energy: number): SoundProfile => ({ energy, valence: 0.3, danceability: 0.4, acousticness: 0.2, instrumentalness: 0, tempo: 120, tracks: 10 });
 
-function setup(preferences: object = {}) {
+// Los artistas pares cantan en español y los impares en inglés
+function setup(preferences: object = {}, languages: string[] = []) {
   const shown: string[] = [];
   const prisma = {
-    user: { findUniqueOrThrow: async () => ({ preferences }) },
+    user: { findUniqueOrThrow: async () => ({ preferences, learnFromLikes: true, languages }) },
     taste: { findMany: async () => seeds.map((name, i) => ({ id: String(i), kind: 'ARTIST', name, artistName: null, source: 'MANUAL' })) },
     favorite: { findMany: async () => [] },
     dislike: { findMany: async () => [{ id: 'd', kind: 'ARTIST', name: 'Artista 2', artistName: null }] },
@@ -29,6 +34,7 @@ function setup(preferences: object = {}) {
       findMany: async () => [],
       createMany: ({ data }: any) => shown.push(...data.map((d: any) => d.artistKey)),
       updateMany: () => undefined,
+      update: () => undefined,
     },
     $transaction: async (x: unknown[]) => x,
   } as unknown as PrismaService;
@@ -40,7 +46,10 @@ function setup(preferences: object = {}) {
     },
     tagTopArtists: async (tag: string) => artists.filter((a) => a.tags[0] === tag).map((a) => a.name),
     similarTracks: async () => [],
-    topTracks: async (name: string) => [`Canción de ${name}`],
+    tagArtistNames: async () => artists.slice(40).map((a) => a.name),
+    tagTopTracks: async () => [],
+    onlyGenreArtists: async (n: string[]) => n,
+    topTracks: async (name: string) => [1, 2, 3, 4, 5].map((i) => `Xqz${i} ${name}`),
     topAlbums: async (name: string) => [{ name: `Disco de ${name}`, artist: name, image: null }],
   } as unknown as LastfmService;
   const sounds = {
@@ -49,8 +58,13 @@ function setup(preferences: object = {}) {
       pending: 0,
     }),
   } as unknown as SoundService;
+  const insights = { learning: async () => learn([]) } as unknown as InsightsService;
   const previews = { find: async () => 'https://ejemplo/preview.mp3' } as unknown as PreviewsService;
-  return { service: new RecommendationsService(prisma, lastfm, previews, sounds), shown };
+  const langs = {
+    filter: async (selected: Language[], names: string[]) =>
+      makeFilter(selected, new Map(names.map((n) => [soundKey(n), { main: Number(n.split(' ')[1]) % 2 === 0 ? ('es' as const) : ('en' as const), others: [] }]))),
+  } as unknown as LanguageService;
+  return { service: new RecommendationsService(prisma, lastfm, previews, sounds, insights, langs), shown };
 }
 
 describe('recomendaciones con 3 artistas de partida', () => {
@@ -79,5 +93,47 @@ describe('recomendaciones con 3 artistas de partida', () => {
     const order = async (energy: string) =>
       (await setup({ mode: 'descubrimiento', emerging: 30, energy }).service.forUser('u1')).modes.descubrimiento.map((x) => x.name).join('|');
     expect(await order('calma')).not.toBe(await order('energia'));
+  });
+});
+
+describe('idiomas', () => {
+  const es = (n: string) => Number(n.split(' ')[1]) % 2 === 0;
+
+  it('con un idioma elegido solo salen artistas, canciones y discos de ese idioma', async () => {
+    const r = await setup({}, ['es']).service.forUser('u1');
+    const names = [...Object.values(r.modes).flat().map((x) => x.name), ...r.tracks.map((t) => t.artist), ...r.albums.map((a) => a.artist)];
+    expect(names.length).toBeGreaterThan(20);
+    expect(names.every(es)).toBe(true);
+    expect(r.languages).toEqual(['es']);
+  });
+
+  it('con varios, o con todos, salen de varios', async () => {
+    for (const langs of [['es', 'en'], []]) {
+      const names = (await setup({}, langs).service.forUser('u1')).modes.descubrimiento.map((x) => x.name);
+      expect(names.some(es) && names.some((n) => !es(n))).toBe(true);
+    }
+  });
+
+  it('un idioma sin artistas da listas vacías, no un error', async () => {
+    const r = await setup({}, ['ja']).service.forUser('u1');
+    expect(r.modes.descubrimiento).toEqual([]);
+    expect(r.empty).toBe(false);
+  });
+});
+
+describe('más para ti', () => {
+  it('secciones variadas, sin repetir lo que ya sale arriba ni lo que no gusta', async () => {
+    const { service } = setup();
+    const main = await service.forUser('u1');
+    const { sections, level } = await service.more('u1');
+    expect(sections.length).toBeGreaterThan(0);
+    expect(sections.length).toBeLessThanOrEqual(2); // nivel 1
+    expect(level.level).toBe(1);
+    const tracks = new Set(main.tracks.map((t) => `${t.artist}|${t.name}`));
+    for (const s of sections) {
+      expect(s.items.length).toBeGreaterThanOrEqual(3);
+      if (s.kind === 'TRACK') expect(s.items.some((i) => tracks.has(`${i.artist}|${i.name}`))).toBe(false);
+      expect(s.items.some((i) => i.name === 'Artista 2')).toBe(false);
+    }
   });
 });
