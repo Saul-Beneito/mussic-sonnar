@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BotonGuardar } from "@/components/boton-guardar";
@@ -6,9 +6,18 @@ import { BotonPreview } from "@/components/boton-preview";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { ArtistImage } from "@/components/artist-image";
 import { Portada } from "@/components/portada";
+import { PerfilSonido, PerfilSonidoCargando } from "@/components/perfil-sonido";
 import { ArtistTile, SectionTitle } from "@/components/ui";
 import { apiGet, getCurrentUser, getFavorites, getTastes } from "@/lib/api-server";
-import { albumHref, formatCount, itemKey, type ArtistInfo } from "@/lib/types";
+import { genreHref } from "@/lib/genres";
+import { albumHref, formatCount, itemKey, type ArtistInfo, type SoundProfile } from "@/lib/types";
+
+// Aparte, para no retrasar la página: la primera vez que se pide un artista puede tardar unos segundos
+async function SonidoDelArtista({ name }: { name: string }) {
+  const data = await apiGet<{ sound: SoundProfile | null; description: string | null }>(`/music/artist-sound?name=${encodeURIComponent(name)}`);
+  if (!data?.sound) return <p className="text-sm text-muted">Todavía no hay datos del sonido de este artista.</p>;
+  return <PerfilSonido sound={data.sound} description={data.description} note={`Calculado con ${data.sound.tracks} canciones.`} />;
+}
 
 // Página de un artista real, con los datos de Last.fm.
 export async function ArtistaLastfm({ name }: { name: string }) {
@@ -62,7 +71,9 @@ export async function ArtistaLastfm({ name }: { name: string }) {
               <ul className="mt-4 flex flex-wrap gap-2">
                 {artist.tags.map((g) => (
                   <li key={g} className="inline-flex items-center gap-1 rounded-full border border-accent/50 py-1 pr-1 pl-4 text-sm capitalize">
-                    {g}
+                    <Link href={genreHref(g)} className="hover:text-accent-soft">
+                      {g}
+                    </Link>
                     <BotonGuardar
                       list="tastes"
                       kind="GENRE"
@@ -95,6 +106,13 @@ export async function ArtistaLastfm({ name }: { name: string }) {
           </section>
         </div>
 
+        <div className="space-y-10">
+        <section>
+          <SectionTitle>Perfil de sonido</SectionTitle>
+          <Suspense fallback={<PerfilSonidoCargando />}>
+            <SonidoDelArtista name={artist.name} />
+          </Suspense>
+        </section>
         <section>
           <SectionTitle>Álbumes</SectionTitle>
           <div className="grid grid-cols-2 gap-3">
@@ -116,6 +134,7 @@ export async function ArtistaLastfm({ name }: { name: string }) {
             ))}
           </div>
         </section>
+        </div>
       </div>
 
       {artist.similar.length > 0 && (

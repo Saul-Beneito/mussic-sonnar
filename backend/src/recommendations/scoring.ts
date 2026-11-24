@@ -1,6 +1,10 @@
 // Puntuación de candidatos (sin llamadas externas, para poder probarla).
 // Cuatro criterios de 0 a 1, ponderados según el modo (tabla del documento del proyecto):
-//   género · similitud musical (de momento, la similitud de Last.fm) · relacionados · descubrimiento
+//   género · similitud musical (perfil de sonido y similitud de Last.fm) · relacionados · descubrimiento
+// Los pesos están en config/recomendaciones.json (ver config.ts).
+
+import { CONFIDENT_TRACKS, describeSound, energyFit, soundSimilarity, type EnergyPreference, type SoundProfile } from '../sound/profile.js';
+import { DEFAULT_CONFIG, type RecommendationConfig } from './config.js';
 
 export type Mode = 'parecidos' | 'descubrimiento' | 'fuera';
 
@@ -15,6 +19,10 @@ export interface Candidate {
   neighborHits: string[];
   // De 0 a 1: cuánto se parece a algo que te ha dicho "no me gusta" (baja la puntuación)
   penalty?: number;
+  // Perfil de sonido (null o ausente = no hay datos)
+  sound?: SoundProfile | null;
+  // Ya se le ha recomendado otro día
+  shown?: boolean;
 }
 
 export interface Recommendation {
@@ -26,20 +34,34 @@ export interface Recommendation {
   emerging: boolean;
 }
 
-export const WEIGHTS: Record<Mode, { genre: number; musical: number; related: number; discovery: number }> = {
-  parecidos: { genre: 0.35, musical: 0.35, related: 0.25, discovery: 0.05 },
-  descubrimiento: { genre: 0.3, musical: 0.3, related: 0.2, discovery: 0.2 },
-  fuera: { genre: 0.1, musical: 0.2, related: 0.1, discovery: 0.6 },
-};
-
-export const EMERGING_LISTENERS = 150_000;
-
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
 // Etiquetas de Last.fm que no son estilos (décadas, países, voces, "seen live"...)
 const NOT_GENRE =
   /^(\d+s?|\d0'?s|seen live|favou?rites?|my favou?rites?|female vocalists?|male vocalists?|british|english|american|usa|uk|canadian|australian|irish|scottish|german|french|swedish|japanese|korean|spanish|italian|spain|español|españa|mexican|mexico|argentina|argentinian|brazil|brazilian|colombian|chilean|latin american|all|music|awesome|love|beautiful|albums? i own|favou?rite albums?|best albums?|cover art|nice cover art|great cover|vinyl|cd|owned|to buy|wishlist|check out)$/;
-export const isGenreTag = (t: string) => !NOT_GENRE.test(t);
+// Países, ciudades, sellos, instrumentos y otras etiquetas que tampoco son estilos
+const NOT_GENRE_WORDS = new Set(
+  `colombia|peru|peruvian|chile|venezuela|venezuelan|uruguay|ecuador|bolivia|paraguay|cuba|cuban|puerto rico|puerto rican|dominican|dominican republic|panama|guatemala|costa rica
+  |france|germany|sweden|norway|norwegian|finland|finnish|denmark|danish|iceland|icelandic|netherlands|dutch|belgium|belgian|italy|portugal|portuguese|greece|greek|turkey|turkish|russia|russian|ukraine|ukrainian|poland|polish|czech|hungary|hungarian|romania|romanian|austria|austrian|switzerland|swiss|ireland|scotland|wales|welsh|england|united kingdom|united states|america|canada|australia|new zealand|japan|korea|china|chinese|taiwan|thai|indonesia|indonesian|india|indian|israel|africa|african|nigeria|nigerian|europe|european|scandinavian|latin america
+  |london|manchester|bristol|glasgow|new york|new york city|nyc|brooklyn|los angeles|california|san francisco|bay area|seattle|portland|chicago|detroit|atlanta|texas|austin|houston|memphis|nashville|boston|philadelphia|vancouver|toronto|montreal|quebec|berlin|paris|madrid|barcelona|sevilla|andalucia|galicia|euskadi|valencia|catalonia|catalan|melbourne|sydney|tokyo|medellin|buenos aires
+  |4ad|creation records|sub pop|matador|warp|ninja tune|captured tracks|domino|rough trade|epitaph|fueled by ramen|under 2000 listeners|underrated|legend|legends|genius|epic|sexy|cool|amazing|good|best|fun|sad|happy|chill vibes|male|female|male vocalist|female vocalist|female fronted|female fronted metal|vocal|vocals|singer|singers|guitar|guitarist|piano|bass|drums|guitar virtuoso|instrumental|live|covers|cover|remix|supergroup|duo|trio|band|bands|lgbt|lgbtq|queer|gay|black|death|suicide|drugs|summer|oldies|classic|modern|new|old|other|unknown|spotify|youtube|tiktok|itunes|bandcamp|soundcloud`
+    .split('|')
+    .map((t) => t.trim()),
+);
+export const isGenreTag = (t: string) => !NOT_GENRE.test(t) && !NOT_GENRE_WORDS.has(t) && t.length > 1;
+
+// La misma etiqueta se escribe de varias formas ("dreampop", "dream-pop", "hip hop", "r&b")
+const squash = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9&]/g, '');
+const ALIASES: Record<string, string> = { 'r&b': 'rnb', dnb: 'drum and bass', 'drum&bass': 'drum and bass', drumnbass: 'drum and bass', regueton: 'reggaeton', electronica: 'electronic' };
+const CANON = new Map(
+  ['dream pop', 'hip-hop', 'trip-hop', 'post-rock', 'post-punk', 'post-hardcore', 'synthpop', 'lo-fi', 'nu metal', 'pop punk', 'k-pop', 'j-pop', 'indie pop', 'indie rock', 'indie folk', 'new wave', 'drum and bass', 'singer-songwriter', 'noise pop', 'noise rock', 'alt-country', 'electropop', 'chillwave', 'darkwave', 'krautrock', 'metalcore', 'folk rock', 'hard rock', 'pop rock', 'surf rock', 'psychedelic rock', 'progressive rock', 'trap', 'reggaeton'].map(
+    (t) => [squash(t), t],
+  ),
+);
+export function canonicalTag(tag: string): string {
+  const t = tag.trim().toLowerCase();
+  return ALIASES[squash(t)] ?? CANON.get(squash(t)) ?? t;
+}
 
 // 1 000 oyentes o menos → 1; 3 millones o más → 0 (escala logarítmica)
 export function discoveryScore(listeners: number): number {
@@ -57,15 +79,48 @@ function joinNames(names: string[]): string {
   return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
 }
 
-export function rank(
-  candidates: Candidate[],
-  options: { mode: Mode; emerging: number; userGenres: Set<string>; profileTags: Set<string>; limit?: number },
-): Recommendation[] {
+// Parecido de sonido con tus artistas: la media de los dos que más se le parecen (la media de todos no
+// diría nada si escuchas estilos muy distintos). null si no hay datos para comparar.
+// Un artista con me gusta puede ser a la vez semilla y candidato: no se compara consigo mismo.
+export function soundMatch(name: string, sound: SoundProfile | null | undefined, seeds: { name: string; sound: SoundProfile }[]) {
+  const others = seeds.filter((s) => s.name.toLowerCase() !== name.toLowerCase());
+  if (!sound || others.length === 0) return null;
+  const sims = others.map((s) => ({ ...s, sim: soundSimilarity(sound, s.sound) })).sort((a, b) => b.sim - a.sim);
+  const top = sims.slice(0, 2);
+  return { value: top.reduce((s, x) => s + x.sim, 0) / top.length, closest: sims[0] };
+}
+
+// Parecido musical = perfil de sonido + similitud de Last.fm; si falta uno de los dos, solo el otro.
+// null = no hay ningún dato: el criterio no cuenta (no se penaliza a los artistas muy pequeños).
+export function musicalScore(sound: number | null, lastfm: number | null, soundShare: number, confident = true): number | null {
+  if (sound === null) return lastfm;
+  if (lastfm === null) return sound;
+  const share = confident ? soundShare : soundShare / 2;
+  return share * sound + (1 - share) * lastfm;
+}
+
+export interface RankOptions {
+  mode: Mode;
+  emerging: number;
+  userGenres: Set<string>;
+  profileTags: Set<string>;
+  limit?: number;
+  energy?: EnergyPreference;
+  // Perfiles de sonido de tus artistas
+  seedSounds?: { name: string; sound: SoundProfile }[];
+  config?: RecommendationConfig;
+  // Etiquetas que comparten varios candidatos: solo esas cuentan como estilo nuevo
+  commonTags?: Set<string>;
+}
+
+export function rank(candidates: Candidate[], options: RankOptions): Recommendation[] {
   const { mode, userGenres, profileTags } = options;
+  const config = options.config ?? DEFAULT_CONFIG;
+  const energy = options.energy ?? 'mezcla';
+  const seedSounds = options.seedSounds ?? [];
   // La preferencia de emergentes (30, 60 o 90) multiplica el peso de "descubrimiento": ×1, ×1,5 o ×2
-  const base = WEIGHTS[mode];
-  const w = { ...base, discovery: base.discovery * (0.5 + options.emerging / 60) };
-  const total = w.genre + w.musical + w.related + w.discovery;
+  const base = config.modos[mode];
+  const w = { genre: base.genero, musical: base.musical, related: base.relacionados, discovery: base.descubrimiento * (0.5 + options.emerging / 60) };
 
   const scored = candidates
     .filter((c) => c.listeners > 0)
@@ -73,16 +128,22 @@ export function rank(
       const top = c.tags.filter(isGenreTag).slice(0, 5);
       const shared = top.filter((t) => profileTags.has(t));
       const genreSim = Math.max(clamp(shared.length / 3), c.genreHits.length > 0 ? 0.8 : 0);
-      const novelTags = top.filter((t) => !profileTags.has(t));
+      const novelTags = top.filter((t) => !profileTags.has(t) && (!options.commonTags || options.commonTags.has(t)));
       // En "fuera de mi zona" cuenta al revés: más puntos cuanto más nuevo es el estilo
       const genre = mode === 'fuera' ? clamp(novelTags.length / 3 + (c.neighborHits.length ? 0.4 : 0)) : genreSim;
-      const musical = Math.max(0, ...c.links.map((l) => l.match));
+      const linked = Math.max(0, ...c.links.map((l) => l.match));
+      const sound = soundMatch(c.name, c.sound, seedSounds);
+      const musical = musicalScore(sound?.value ?? null, c.links.length ? linked : null, config.parteSonido, (c.sound?.tracks ?? 0) >= CONFIDENT_TRACKS);
       const related = clamp(c.links.length / 3);
-      const discovery = discoveryScore(c.listeners);
-      const raw = (w.genre * genre + w.musical * musical + w.related * related + w.discovery * discovery) / total;
-      // Muy parecido a algo que no te gusta: hasta un 60 % menos
-      const score = raw * (1 - 0.6 * Math.min(1, c.penalty ?? 0));
-      return { c, score, shared, novelTags, musical };
+      // Descubrimiento: pocos oyentes y, en parte, no haberse recomendado ya otro día
+      const discovery = (1 - config.parteNovedad) * discoveryScore(c.listeners) + config.parteNovedad * (c.shown ? 0 : 1);
+      const musicalWeight = musical === null ? 0 : w.musical;
+      const total = w.genre + musicalWeight + w.related + w.discovery || 1;
+      const raw = (w.genre * genre + musicalWeight * (musical ?? 0) + w.related * related + w.discovery * discovery) / total;
+      // La energía elegida en el test sube o baja; lo muy parecido a algo que no te gusta baja
+      const fit = energyFit(energy, c.sound, top);
+      const score = clamp(raw * (1 + config.efectoEnergia * (2 * fit - 1))) * (1 - config.castigoNoMeGusta * Math.min(1, c.penalty ?? 0));
+      return { c, score, shared, novelTags, musical: linked, sound, fit };
     })
     // Fuera de "fuera de mi zona", solo lo relacionado con tus artistas o tus géneros;
     // "parecidos" además exige una relación clara. Nada por debajo de 20 puntos.
@@ -93,23 +154,25 @@ export function rank(
     .filter((x) => x.score >= 0.2)
     .sort((a, b) => b.score - a.score);
 
-  // Variedad: como mucho 4 recomendaciones por cada artista de tu perfil en la primera pasada;
+  // Variedad: cada artista de tu perfil tiene su parte de la lista (4 como mínimo) en la primera pasada;
   // si faltan, se completa con las siguientes mejores
   const limit = options.limit ?? 12;
+  const seedOf = (c: Candidate) => [...c.links].sort((a, b) => b.match - a.match)[0]?.seed ?? `género:${c.genreHits[0] ?? ''}`;
+  const share = Math.max(4, Math.ceil(limit / Math.max(1, new Set(scored.map((x) => seedOf(x.c))).size)));
   const perSeed = new Map<string, number>();
   const picked: typeof scored = [];
   const rest: typeof scored = [];
   for (const x of scored) {
-    const seed = [...x.c.links].sort((a, b) => b.match - a.match)[0]?.seed ?? `género:${x.c.genreHits[0] ?? ''}`;
+    const seed = seedOf(x.c);
     const n = perSeed.get(seed) ?? 0;
-    if (n < 4 && picked.length < limit) {
+    if (n < share && picked.length < limit) {
       picked.push(x);
       perSeed.set(seed, n + 1);
     } else rest.push(x);
   }
   const chosen = [...picked, ...rest.slice(0, Math.max(0, limit - picked.length))].sort((a, b) => b.score - a.score);
 
-  return chosen.map(({ c, score, shared, novelTags }) => {
+  return chosen.map(({ c, score, shared, novelTags, sound, fit }) => {
     const parts: string[] = [];
     const seeds = [...c.links].sort((a, b) => b.match - a.match).map((l) => l.seed);
     if (seeds.length) parts.push(`se parece a ${joinNames(seeds.slice(0, 2))}`);
@@ -119,9 +182,17 @@ export function rank(
     } else if (genre) {
       parts.push(`encaja con tu gusto por el ${genre}`);
     }
-    const emerging = c.listeners < EMERGING_LISTENERS;
+    // Sonido: la energía que pediste en el test o, si no, el mismo carácter que uno de tus artistas
+    if (energy !== 'mezcla' && c.sound && fit >= 0.65) {
+      parts.push(energy === 'calma' ? 'tiene el sonido tranquilo que buscas' : 'tiene la energía que buscas');
+    } else if (c.sound && sound && sound.closest.sim >= 0.75) {
+      // Con una sola palabra ("enérgico") la comparación no dice nada
+      const words = describeSound(c.sound);
+      if (words?.includes(' ') && words === describeSound(sound.closest.sound)) parts.push(`su sonido es ${words}, como el de ${sound.closest.name}`);
+    }
+    const emerging = c.listeners < config.oyentesEmergente;
     if (emerging) parts.push(`es un artista emergente (${formatListeners(c.listeners)} oyentes)`);
-    const text = parts.slice(0, 3).join(', ') || 'aparece cerca de tus gustos';
+    const text = parts.join(', ') || 'aparece cerca de tus gustos';
     return {
       name: c.name,
       listeners: c.listeners,

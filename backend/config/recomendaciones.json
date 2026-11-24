@@ -1,0 +1,12 @@
+{
+  "modos": {
+    "parecidos": { "genero": 0.35, "musical": 0.35, "relacionados": 0.25, "descubrimiento": 0.05 },
+    "descubrimiento": { "genero": 0.3, "musical": 0.3, "relacionados": 0.2, "descubrimiento": 0.2 },
+    "fuera": { "genero": 0.1, "musical": 0.2, "relacionados": 0.1, "descubrimiento": 0.6 }
+  },
+  "parteSonido": 0.5,
+  "parteNovedad": 0.2,
+  "efectoEnergia": 0.3,
+  "castigoNoMeGusta": 0.6,
+  "oyentesEmergente": 150000
+}

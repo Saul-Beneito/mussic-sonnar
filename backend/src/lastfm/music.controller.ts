@@ -1,6 +1,5 @@
 import { Controller, Get, NotFoundException, Query, Req, Res } from '@nestjs/common';
-import { SkipThrottle } from '@nestjs/throttler';
-import { Readable } from 'node:stream';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from '../auth/auth.service.js';
 import { SESSION_COOKIE, readCookie } from '../auth/session.js';
@@ -8,6 +7,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { AlbumsService } from '../albums/albums.service.js';
 import { ArtistImagesService } from '../images/artist-images.service.js';
 import { PreviewsService } from '../images/previews.service.js';
+import { fetchUpstream, sendBody } from '../common/upstream.js';
+import { GenresService } from '../genres/genres.service.js';
+import { describeSound } from '../sound/profile.js';
+import { SoundService } from '../sound/sound.service.js';
 import { z } from 'zod';
 import { LastfmService } from './lastfm.service.js';
 import { moreLike } from '../recommendations/more-like.js';
@@ -37,6 +40,8 @@ export class MusicController {
     private readonly previews: PreviewsService,
     private readonly auth: AuthService,
     private readonly prisma: PrismaService,
+    private readonly sounds: SoundService,
+    private readonly genres: GenresService,
   ) {}
 
   // Fragmento de 30 s de una canción: redirige al mp3 (Deezer) o 404 si no hay
@@ -49,7 +54,7 @@ export class MusicController {
       const url = await this.previews.find(query.artist, query.track);
       if (!url) throw new NotFoundException('No hay fragmento de esta canción');
       const range = req.headers.range;
-      const upstream = await fetch(url, { headers: range ? { Range: range } : {}, signal: AbortSignal.timeout(15000) }).catch(() => null);
+      const upstream = await fetchUpstream(url, range ? { Range: range } : {}, 15000, res);
       // El enlace de Deezer caduca a los ~15 min: si ya no vale, se pide uno nuevo y se reintenta
       if (!upstream || !upstream.ok || !upstream.body) {
         this.previews.forget(query.artist, query.track);
@@ -61,7 +66,7 @@ export class MusicController {
         if (v) res.setHeader(h, v);
       }
       res.setHeader('Cache-Control', 'private, max-age=600');
-      Readable.fromWeb(upstream.body as import('node:stream/web').ReadableStream).pipe(res);
+      sendBody(upstream.body, res);
       return;
     }
     res.status(502).json({ message: 'No se ha podido cargar el fragmento' });
@@ -119,7 +124,7 @@ export class MusicController {
     if (!url) throw new NotFoundException('No hay foto de este artista');
     // La imagen pasa por aquí (no se redirige a Deezer), igual que el audio: así no la bloquean
     // la protección contra rastreo de Firefox ni los bloqueadores. El navegador la guarda un día.
-    const upstream = await fetch(url, { signal: AbortSignal.timeout(10000) }).catch(() => null);
+    const upstream = await fetchUpstream(url, {}, 10000, res);
     if (!upstream?.ok || !upstream.body) {
       res.setHeader('Retry-After', '3');
       res.status(503).json({ message: 'Foto no disponible ahora mismo' });
@@ -129,7 +134,7 @@ export class MusicController {
     const length = upstream.headers.get('content-length');
     if (length) res.setHeader('Content-Length', length);
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    Readable.fromWeb(upstream.body as import('node:stream/web').ReadableStream).pipe(res);
+    sendBody(upstream.body, res);
   }
 
   @Get('search')
@@ -141,6 +146,21 @@ export class MusicController {
   @Get('genre-artists')
   genreArtists(@Query({ schema: TagQuery }) query: z.infer<typeof TagQuery>) {
     return this.lastfm.genreArtists(query.tag);
+  }
+
+  // Página de un género: artistas, emergentes, canciones y álbumes
+  @Get('genre')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  genre(@Query({ schema: TagQuery }) query: z.infer<typeof TagQuery>) {
+    return this.genres.genre(query.tag);
+  }
+
+  // Perfil de sonido de un artista (la primera vez se calcula, hasta 10 s; sound = null si no hay datos)
+  @Get('artist-sound')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async artistSound(@Query({ schema: ArtistQuery }) query: z.infer<typeof ArtistQuery>) {
+    const sound = await this.sounds.profile(query.name, 10_000);
+    return { sound, description: sound && describeSound(sound) };
   }
 
   @Get('artist')

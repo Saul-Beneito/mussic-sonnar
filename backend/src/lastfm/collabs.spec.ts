@@ -21,3 +21,10 @@ describe('withoutCollabs', () => {
     expect(withoutCollabs(['Extremoduro, Albert Pla'], ['extremoduro'])).toEqual([]);
   });
 });
+
+describe('varios nombres completos seguidos', () => {
+  it('se quitan, pero los grupos con comas se quedan', () => {
+    const names = ['Harold Budd, Simon Raymonde, Robin Guthrie & Elizabeth Fraser', 'Crosby, Stills, Nash & Young', 'Earth, Wind & Fire', 'Fripp & Eno'];
+    expect(withoutCollabs(names)).toEqual(names.slice(1));
+  });
+});

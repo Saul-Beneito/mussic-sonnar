@@ -1,11 +1,16 @@
-import { BadGatewayException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, Injectable, Logger, NotFoundException, type OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { isGenreTag } from '../recommendations/scoring.js';
 
 // Cliente de la API de Last.fm (solo lectura, con la API key; no usa el shared secret).
-// Guarda las respuestas en memoria un tiempo para no repetir llamadas.
+// Guarda las respuestas en memoria y en la base de datos (tabla api_cache) para no repetir llamadas.
+// Si Last.fm no responde, se usa la última respuesta guardada aunque haya caducado (hasta 30 días).
 
 const API = 'https://ws.audioscrobbler.com/2.0/';
+const STALE_MS = 30 * 24 * 60 * 60 * 1000;
+const WEEK = 7 * 86400; // en segundos
 // Imagen genérica (una estrella) que Last.fm devuelve cuando no tiene foto
 const PLACEHOLDER = '2a96cbd8b46e442fc41c2b86b821562f';
 
@@ -65,6 +70,8 @@ export function withoutCollabs(names: string[], alsoKnown: string[] = []): strin
   return names.filter((name) => {
     if (FEAT.test(name)) return false;
     const parts = name.split(JOIN).map((p) => p.trim().toLowerCase()).filter(Boolean);
+    // Tres o más nombres completos seguidos ("Harold Budd, Simon Raymonde, Robin Guthrie & Elizabeth Fraser")
+    if (parts.length >= 3 && parts.every((p) => p.includes(' '))) return false;
     return parts.length < 2 || !parts.some((p) => p !== name.toLowerCase() && known.has(p));
   });
 }
@@ -82,13 +89,21 @@ function cleanBio(html: string | undefined): string | null {
 }
 
 @Injectable()
-export class LastfmService {
+export class LastfmService implements OnModuleInit {
   private readonly logger = new Logger('Last.fm');
   private readonly cache = new Map<string, { expires: number; value: unknown }>();
   private readonly apiKey: string | undefined;
 
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     this.apiKey = config.get<string>('LASTFM_API_KEY') || undefined;
+  }
+
+  // Al arrancar se borra lo que lleva más de 30 días caducado
+  async onModuleInit() {
+    await this.prisma.apiCache.deleteMany({ where: { expiresAt: { lt: new Date(Date.now() - STALE_MS) } } }).catch(() => undefined);
   }
 
   async search(query: string): Promise<SearchResults> {
@@ -261,6 +276,37 @@ export class LastfmService {
     return names.filter((_, i) => ok[i]);
   }
 
+  // ---- Página de un género ----
+
+  // Descripción de la etiqueta (en español si existe)
+  async tagDescription(tag: string): Promise<string | null> {
+    const [info, infoEs] = await Promise.all([
+      this.call('tag.getInfo', { tag }, WEEK).catch(() => ({}) as Json),
+      this.call('tag.getInfo', { tag, lang: 'es' }, WEEK).catch(() => ({}) as Json),
+    ]);
+    return cleanBio(infoEs.tag?.wiki?.summary) ?? cleanBio(info.tag?.wiki?.summary);
+  }
+
+  // Artistas de un género por posición (página 1 = los más escuchados), ya comprobados
+  async tagArtistsPage(tag: string, page: number, limit: number): Promise<string[]> {
+    const data = await this.call('tag.getTopArtists', { tag, limit: String(limit), page: String(page) }, WEEK);
+    return this.onlyGenreArtists(withoutCollabs(list<Json>(data.topartists?.artist).map((a) => a.name as string)), tag);
+  }
+
+  async tagTopTracks(tag: string, limit: number): Promise<{ name: string; artist: string }[]> {
+    const data = await this.call('tag.getTopTracks', { tag, limit: String(limit) }, WEEK);
+    return list<Json>(data.tracks?.track)
+      .map((t) => ({ name: t.name as string, artist: (t.artist?.name ?? '') as string }))
+      .filter((t) => t.name && t.artist);
+  }
+
+  async tagTopAlbums(tag: string, limit: number): Promise<AlbumResult[]> {
+    const data = await this.call('tag.getTopAlbums', { tag, limit: String(limit) }, WEEK);
+    return list<Json>(data.albums?.album)
+      .filter((al) => al.name && al.name !== '(null)' && al.artist?.name)
+      .map((al) => ({ name: al.name as string, artist: al.artist.name as string, image: image(al.image) }));
+  }
+
   // Artistas más escuchados de un género para el test (12, ya comprobados). En caché 24 h.
   async genreArtists(tag: string): Promise<{ artists: string[] }> {
     const data = await this.call('tag.getTopArtists', { tag, limit: '30' }, 86400);
@@ -291,21 +337,39 @@ export class LastfmService {
     const hit = this.cache.get(cacheKey);
     if (hit && hit.expires > Date.now()) return hit.value as Json;
 
+    const stored = await this.prisma.apiCache.findUnique({ where: { key: cacheKey } }).catch(() => null);
+    if (stored && stored.expiresAt.getTime() > Date.now()) {
+      this.remember(cacheKey, stored.value as Json, stored.expiresAt.getTime());
+      return stored.value as Json;
+    }
+
     let data: Json;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'MussicSonnar/0.1' } });
       data = (await res.json()) as Json;
     } catch (err) {
-      this.logger.warn(`${method}: ${(err as Error).message}`);
+      this.logger.warn(`${method}: ${(err as Error).message}${stored ? ' (se usa lo guardado)' : ''}`);
+      if (stored) return stored.value as Json;
       throw new BadGatewayException('El servicio de música no responde. Prueba de nuevo en un momento.');
     }
     if (data.error) {
+      if (data.error !== 6 && stored) return stored.value as Json;
       if (data.error === 6) throw new NotFoundException(method.startsWith('album') ? 'No hemos encontrado ese disco' : 'No hemos encontrado ese artista');
       this.logger.warn(`${method}: error ${data.error} ${data.message}`);
       throw new BadGatewayException('No se han podido cargar los datos. Prueba de nuevo en un momento.');
     }
-    if (this.cache.size > 2000) this.cache.clear();
-    this.cache.set(cacheKey, { expires: Date.now() + ttlSeconds * 1000, value: data });
+    const expires = Date.now() + ttlSeconds * 1000;
+    this.remember(cacheKey, data, expires);
+    const row = { value: data as Prisma.InputJsonObject, expiresAt: new Date(expires) };
+    // Guardarla es opcional: si falla, la respuesta vale igual
+    await this.prisma.apiCache
+      .upsert({ where: { key: cacheKey }, create: { key: cacheKey, ...row }, update: row })
+      .catch((err: Error) => this.logger.warn(`No se ha podido guardar ${method}: ${err.message}`));
     return data;
+  }
+
+  private remember(key: string, value: Json, expires: number) {
+    if (this.cache.size > 2000) this.cache.clear();
+    this.cache.set(key, { expires, value });
   }
 }

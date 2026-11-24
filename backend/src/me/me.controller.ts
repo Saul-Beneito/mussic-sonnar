@@ -32,7 +32,7 @@ const FavoriteSchema = z
 
 const Id = z.string().uuid();
 
-// Preferencias del test de gustos (las usará el algoritmo de la Fase 3)
+// Preferencias del test de gustos (las usa el algoritmo de recomendación)
 export const PreferencesSchema = z.object({
   mode: z.enum(['parecidos', 'descubrimiento', 'fuera']),
   emerging: z.number().int().min(0).max(100),
@@ -71,6 +71,13 @@ export class MeController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   recommend(@CurrentUser() user: PublicUser) {
     return this.recommendations.forUser(user.id);
+  }
+
+  // Tu perfil de sonido
+  @Get('sound')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  sound(@CurrentUser() user: PublicUser) {
+    return this.recommendations.userSound(user.id);
   }
 
   @Get('tastes')

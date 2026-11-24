@@ -6,12 +6,22 @@ import { CoverArt } from "@/components/cover-art";
 import { FadeIn } from "@/components/fade-in";
 import { GuestBanner } from "@/components/guest-banner";
 import { ArtistTile, DemoBadge, LoginPrompt, PageHeader, SectionTitle } from "@/components/ui";
-import { getCurrentUser, getFavorites, getTastes } from "@/lib/api-server";
-import { user as demoUser } from "@/lib/demo-data";
+import { PerfilSonido, PerfilSonidoCargando } from "@/components/perfil-sonido";
+import { apiGet, getCurrentUser, getFavorites, getTastes } from "@/lib/api-server";
+import { artistHref, type UserSound } from "@/lib/types";
 import { EditorGustos } from "./editor-gustos";
 
 export const metadata: Metadata = { title: "Mi Música" };
 
+// DEMO hasta la fase 5: % de cada género en los últimos meses
+const demoEvolution = [
+  { month: "Jun", indie: 52, pop: 28, rock: 20 },
+  { month: "Jul", indie: 48, pop: 30, rock: 22 },
+  { month: "Ago", indie: 44, pop: 33, rock: 23 },
+  { month: "Sep", indie: 41, pop: 31, rock: 28 },
+  { month: "Oct", indie: 39, pop: 30, rock: 31 },
+  { month: "Nov", indie: 40, pop: 27, rock: 33 },
+];
 const evolutionSeries = [
   { key: "indie", label: "Indie alternativo", className: "bg-accent" },
   { key: "pop", label: "Pop atmosférico", className: "bg-[#c4a8ff]" },
@@ -19,6 +29,40 @@ const evolutionSeries = [
 ] as const;
 
 const monthYear = new Intl.DateTimeFormat("es", { month: "long", year: "numeric" });
+
+async function TuSonido() {
+  const data = await apiGet<UserSound>("/me/sound");
+  if (!data) return <p className="text-sm text-muted">No se ha podido calcular tu sonido ahora mismo. Prueba de nuevo en un momento.</p>;
+  if (data.total === 0) return <p className="text-sm text-muted">Añade algún artista o canción a tus gustos y aquí verás cómo suena lo que escuchas.</p>;
+  if (!data.profile) {
+    return (
+      <p className="text-sm text-muted">
+        {data.pending > 0 ? "Estamos calculando el sonido de tus artistas. Vuelve en un momento." : "Todavía no hay datos del sonido de tus artistas."}
+      </p>
+    );
+  }
+  return (
+    <PerfilSonido
+      sound={data.profile}
+      description={data.description ?? "de todo un poco"}
+      note={`Media de ${data.artists} de tus ${data.total} artistas${data.pending > 0 ? " (el resto se está calculando)" : ""}.`}
+    >
+      {data.extremes && (
+        <p className="text-sm text-foreground/85">
+          De tus artistas, el más tranquilo es{" "}
+          <Link href={artistHref(data.extremes.calm)} className="text-accent-soft hover:underline">
+            {data.extremes.calm}
+          </Link>{" "}
+          y el más enérgico,{" "}
+          <Link href={artistHref(data.extremes.intense)} className="text-accent-soft hover:underline">
+            {data.extremes.intense}
+          </Link>
+          .
+        </p>
+      )}
+    </PerfilSonido>
+  );
+}
 
 async function Contenido() {
   const user = await getCurrentUser();
@@ -88,6 +132,15 @@ async function Contenido() {
       </section>
 
       <section className="mt-14">
+        <SectionTitle>Tu sonido</SectionTitle>
+        <div className="max-w-2xl">
+          <Suspense fallback={<PerfilSonidoCargando />}>
+            <TuSonido />
+          </Suspense>
+        </div>
+      </section>
+
+      <section className="mt-14">
         <SectionTitle
           action={
             <Link href="/favoritos" className="text-sm text-accent-soft hover:underline">
@@ -114,7 +167,7 @@ async function Contenido() {
         <SectionTitle action={<DemoBadge />}>Evolución de tus gustos</SectionTitle>
         <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <div className="flex h-48 items-end gap-3 sm:gap-6">
-            {demoUser.evolution.map((m) => (
+            {demoEvolution.map((m) => (
               <div key={m.month} className="flex h-full flex-1 flex-col items-center gap-2">
                 <div className="flex w-full max-w-14 flex-1 flex-col-reverse overflow-hidden rounded-lg">
                   {evolutionSeries.map((s) => (

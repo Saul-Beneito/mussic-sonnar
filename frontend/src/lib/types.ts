@@ -26,6 +26,37 @@ export interface RecommendationsResult {
   modes: Record<Mode, Recommendation[]>;
   tracks: { name: string; artist: string; score: number; reason: string; playable?: boolean }[];
   albums: { name: string; artist: string; image: string | null; reason: string }[];
+  // Géneros cercanos a tus gustos que aún no están en tu perfil
+  newGenres: { tag: string; reason: string }[];
+}
+
+// Perfil de sonido (de 0 a 1, salvo el tempo en BPM)
+export interface SoundProfile {
+  energy: number;
+  valence: number;
+  danceability: number;
+  acousticness: number;
+  instrumentalness: number;
+  tempo: number;
+  tracks: number;
+}
+
+export interface UserSound {
+  profile: SoundProfile | null;
+  description: string | null;
+  artists: number;
+  total: number;
+  pending: number;
+  extremes: { calm: string; intense: string } | null;
+}
+
+export interface GenrePage {
+  tag: string;
+  description: string | null;
+  artists: { name: string; listeners: number }[];
+  emerging: { name: string; listeners: number }[];
+  tracks: { name: string; artist: string }[];
+  albums: AlbumResult[];
 }
 
 export type TasteKind = "ARTIST" | "TRACK" | "GENRE";
@@ -66,7 +97,7 @@ export interface ArtistInfo {
   similar: { name: string; match: number }[];
 }
 
-// Enlace a la página de un artista de Last.fm (los artistas DEMO usan su slug)
+// Enlace a la página de un artista
 export function artistHref(name: string) {
   return `/artista/${encodeURIComponent(name)}`;
 }

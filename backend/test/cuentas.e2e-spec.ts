@@ -6,9 +6,10 @@ import { AppModule } from './../src/app.module.js';
 import { newToken, sha256 } from './../src/auth/crypto.js';
 import { MailService } from './../src/mail/mail.service.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { SoundProvider } from './../src/sound/sound-provider.js';
 
 // Recorrido completo de la Fase 2 contra la base de datos real (PostgreSQL en marcha y .env).
-// No llama a Last.fm. Borra el usuario de prueba al terminar.
+// No llama a Last.fm ni a ReccoBeats. Borra el usuario de prueba al terminar.
 describe('Cuentas, gustos y favoritos (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -20,6 +21,9 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MailService)
       .useValue({ configured: false, sendPasswordReset: async () => undefined })
+      // Perfiles de sonido de mentira
+      .overrideProvider(SoundProvider)
+      .useValue({ artistFeatures: async () => [0.2, 0.3, 0.4].map((energy) => ({ energy, valence: 0.2, danceability: 0.3, acousticness: 0.1, instrumentalness: 0.7, tempo: 110 })) })
       .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(
@@ -31,6 +35,7 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
 
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { email } });
+    await prisma.artistSound.deleteMany({ where: { key: { startsWith: 'artistae2e' } } });
     await app.close();
   });
 
@@ -151,6 +156,24 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     const again = await request(server).post('/me/dislikes').set('Cookie', cookie).send({ kind: 'ARTIST', name: 'Coldplay' }).expect(201);
     await request(server).delete(`/me/dislikes/${again.body.item.id}`).set('Cookie', cookie).expect(204);
     await request(server).get('/me/dislikes').expect(401);
+  });
+
+  it('perfil de sonido: vacío sin artistas y calculado con ellos', async () => {
+    const server = app.getHttpServer();
+    await request(server).get('/me/sound').expect(401);
+    const guest = await request(server).post('/auth/guest').expect(200);
+    const cookie = cookieFrom(guest);
+    const empty = await request(server).get('/me/sound').set('Cookie', cookie).expect(200);
+    expect(empty.body).toMatchObject({ profile: null, total: 0 });
+
+    const name = `Artista E2E ${Date.now()}`;
+    await request(server).post('/me/tastes').set('Cookie', cookie).send({ kind: 'ARTIST', name }).expect(201);
+    const full = await request(server).get('/me/sound').set('Cookie', cookie).expect(200);
+    expect(full.body).toMatchObject({ artists: 1, total: 1, description: 'tranquilo, melancólico e instrumental' });
+    expect(full.body.profile).toMatchObject({ energy: 0.3, tracks: 3 });
+    const artist = await request(server).get('/music/artist-sound').query({ name }).expect(200);
+    expect(artist.body.sound.energy).toBe(0.3);
+    await prisma.user.delete({ where: { id: guest.body.user.id } });
   });
 
   it('valida los datos con mensajes legibles', async () => {

@@ -14,6 +14,10 @@ import { LastfmService } from './lastfm/lastfm.service.js';
 import { MusicController } from './lastfm/music.controller.js';
 import { MailService } from './mail/mail.service.js';
 import { MeController } from './me/me.controller.js';
+import { GenresService } from './genres/genres.service.js';
+import { ReccoBeatsProvider } from './sound/reccobeats.provider.js';
+import { SoundProvider } from './sound/sound-provider.js';
+import { SoundService } from './sound/sound.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RecommendationsService } from './recommendations/recommendations.service.js';
 
@@ -25,6 +29,6 @@ import { RecommendationsService } from './recommendations/recommendations.servic
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
   ],
   controllers: [HealthController, AuthController, MusicController, MeController],
-  providers: [AuthService, SessionGuard, MailService, LastfmService, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [AuthService, SessionGuard, MailService, LastfmService, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

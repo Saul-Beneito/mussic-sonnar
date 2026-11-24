@@ -1,4 +1,6 @@
-import { discoveryScore, firstClause, isGenreTag, rank, rankTracks, trackKey, type Candidate } from './scoring.js';
+import type { SoundProfile } from '../sound/profile.js';
+import { DEFAULT_CONFIG } from './config.js';
+import { canonicalTag, discoveryScore, firstClause, isGenreTag, musicalScore, rank, rankTracks, soundMatch, trackKey, type Candidate } from './scoring.js';
 
 const cand = (name: string, listeners: number, tags: string[], links: [string, number][] = [], genreHits: string[] = []): Candidate => ({
   name,
@@ -119,5 +121,70 @@ describe('no me gusta', () => {
     const after = rank([a, b], { ...options, mode: 'descubrimiento' });
     expect(after[0].name).toBe('Otro');
     expect(after.find((r) => r.name === 'Parecido a lo que no te gusta')!.score).toBeLessThan(after[0].score);
+  });
+});
+
+describe('perfiles de sonido', () => {
+  const sound = (energy: number, valence = 0.3): SoundProfile => ({
+    energy,
+    valence,
+    danceability: 0.3,
+    acousticness: 0.1,
+    instrumentalness: 0,
+    tempo: 120,
+    tracks: 10,
+  });
+  const seedSounds = [{ name: 'Slowdive', sound: sound(0.8) }];
+  const make = (name: string, s: SoundProfile | null): Candidate => ({ ...cand(name, 500_000, ['shoegaze'], [['Slowdive', 0.5]], ['shoegaze']), sound: s });
+
+  it('con todo lo demás igual, gana el que suena más parecido', () => {
+    const out = rank([make('Distinto', sound(0.2)), make('Igual', sound(0.82))], { ...options, mode: 'parecidos', seedSounds });
+    expect(out.map((r) => r.name)).toEqual(['Igual', 'Distinto']);
+    expect(out[0].reason).toContain('su sonido es enérgico y oscuro, como el de Slowdive');
+  });
+
+  it('no penaliza a quien no tiene datos', () => {
+    expect(musicalScore(null, 0.5, 0.5)).toBe(0.5);
+    expect(musicalScore(null, null, 0.5)).toBeNull();
+    const [r] = rank([cand('Diminuto', 900, ['shoegaze'], [], ['shoegaze'])], { ...options, mode: 'descubrimiento', seedSounds });
+    expect(r.score).toBeGreaterThan(40);
+  });
+
+  it('la energía del test cambia el orden y sale en el motivo', () => {
+    const list = [make('Tranquilo', sound(0.2)), make('Intenso', sound(0.95))];
+    const calma = rank(list, { ...options, mode: 'descubrimiento', energy: 'calma' });
+    const energia = rank(list, { ...options, mode: 'descubrimiento', energy: 'energia' });
+    expect(calma[0].name).toBe('Tranquilo');
+    expect(calma[0].reason).toContain('tiene el sonido tranquilo que buscas');
+    expect(energia[0].name).toBe('Intenso');
+  });
+
+  it('lo que ya se recomendó otro día baja un poco', () => {
+    const visto = { ...make('Visto', null), shown: true };
+    expect(rank([visto, make('Nuevo', null)], { ...options, mode: 'descubrimiento' })[0].name).toBe('Nuevo');
+  });
+
+  it('los pesos salen de la configuración', () => {
+    const soloDescubrimiento = { genero: 0, musical: 0, relacionados: 0, descubrimiento: 1 };
+    const config = { ...DEFAULT_CONFIG, modos: { ...DEFAULT_CONFIG.modos, parecidos: soloDescubrimiento } };
+    const list = [cand('Grande', 3_000_000, ['shoegaze'], [['Slowdive', 1]], ['shoegaze']), cand('Pequeño', 5_000, ['shoegaze'], [['Slowdive', 0.2]], ['shoegaze'])];
+    expect(rank(list, { ...options, mode: 'parecidos' })[0].name).toBe('Grande');
+    expect(rank(list, { ...options, mode: 'parecidos', config })[0].name).toBe('Pequeño');
+  });
+});
+
+describe('soundMatch', () => {
+  it('no compara a un artista consigo mismo', () => {
+    const s = { energy: 0.5, valence: 0.5, danceability: 0.5, acousticness: 0.5, instrumentalness: 0, tempo: 120, tracks: 10 };
+    expect(soundMatch('Slowdive', s, [{ name: 'slowdive', sound: s }])).toBeNull();
+    expect(soundMatch('Ride', s, [{ name: 'Slowdive', sound: s }])?.value).toBe(1);
+  });
+});
+
+describe('etiquetas', () => {
+  it('descarta ciudades, sellos y países, y unifica las que se escriben distinto', () => {
+    expect(['vancouver', 'colombia', '4ad', 'puerto rico', 'guitar'].some(isGenreTag)).toBe(false);
+    expect(['dreampop', 'Dream-Pop', 'hip hop', 'r&b', 'reguetón'].map(canonicalTag)).toEqual(['dream pop', 'dream pop', 'hip-hop', 'rnb', 'reggaeton']);
+    expect(canonicalTag('spanish rock')).toBe('spanish rock');
   });
 });

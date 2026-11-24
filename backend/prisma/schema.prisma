@@ -30,6 +30,7 @@ model User {
   tastes         Taste[]
   favorites      Favorite[]
   dislikes       Dislike[]
+  shown          ShownRecommendation[]
 
   @@map("users")
 }
@@ -126,4 +127,44 @@ model Dislike {
 
   @@unique([userId, kind, key])
   @@map("dislikes")
+}
+
+// Perfil de sonido de un artista (ReccoBeats): mediana de sus canciones. `tracks` = 0 → no hay datos
+// (también se guarda, para no volver a preguntar en unos días). La clave es el nombre normalizado.
+model ArtistSound {
+  key              String   @id
+  name             String
+  energy           Float    @default(0)
+  valence          Float    @default(0)
+  danceability     Float    @default(0)
+  acousticness     Float    @default(0)
+  instrumentalness Float    @default(0)
+  tempo            Float    @default(0)
+  tracks           Int      @default(0)
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("artist_sounds")
+}
+
+// Respuestas de las APIs musicales. Las caducadas se conservan un tiempo por si la API no responde.
+model ApiCache {
+  key       String   @id
+  value     Json
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("api_cache")
+}
+
+// Artistas que ya se han recomendado a cada usuario (los que aún no han salido puntúan un poco más)
+model ShownRecommendation {
+  userId       String   @map("user_id") @db.Uuid
+  artistKey    String   @map("artist_key")
+  firstShownAt DateTime @default(now()) @map("first_shown_at")
+  lastShownAt  DateTime @default(now()) @map("last_shown_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, artistKey])
+  @@map("shown_recommendations")
 }

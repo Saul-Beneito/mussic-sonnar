@@ -6,105 +6,10 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { AnimatePresence, motion } from "motion/react";
 import { inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
+import { GENRES, genreLabel, plain } from "@/lib/genres";
 import { clearAnswers, emptyAnswers, loadAnswers, saveAnswers, toImport, type Energy, type Mode, type TestAnswers } from "@/lib/test-storage";
 import type { SearchResults } from "@/lib/types";
 
-// Géneros del primer paso, de más a menos popular: ordenados por el número de personas que usan
-// cada etiqueta en Last.fm (dato "reach", consultado el 22/11/2026). `tag` es la etiqueta que se guarda.
-const GENRES: { tag: string; label: string }[] = [
-  { tag: "rock", label: "Rock" },
-  { tag: "alternative", label: "Alternativo" },
-  { tag: "electronic", label: "Electrónica" },
-  { tag: "indie", label: "Indie" },
-  { tag: "pop", label: "Pop" },
-  { tag: "metal", label: "Metal" },
-  { tag: "folk", label: "Folk" },
-  { tag: "ambient", label: "Ambient" },
-  { tag: "jazz", label: "Jazz" },
-  { tag: "experimental", label: "Experimental" },
-  { tag: "punk", label: "Punk" },
-  { tag: "classic rock", label: "Rock clásico" },
-  { tag: "dance", label: "Dance" },
-  { tag: "hip-hop", label: "Hip hop" },
-  { tag: "hard rock", label: "Hard rock" },
-  { tag: "rap", label: "Rap" },
-  { tag: "singer-songwriter", label: "Cantautor" },
-  { tag: "chillout", label: "Chill out" },
-  { tag: "soul", label: "Soul" },
-  { tag: "progressive rock", label: "Rock progresivo" },
-  { tag: "blues", label: "Blues" },
-  { tag: "heavy metal", label: "Heavy metal" },
-  { tag: "soundtrack", label: "Bandas sonoras" },
-  { tag: "industrial", label: "Industrial" },
-  { tag: "funk", label: "Funk" },
-  { tag: "reggae", label: "Reggae" },
-  { tag: "psychedelic", label: "Psicodelia" },
-  { tag: "house", label: "House" },
-  { tag: "classical", label: "Música clásica" },
-  { tag: "death metal", label: "Death metal" },
-  { tag: "techno", label: "Techno" },
-  { tag: "trip-hop", label: "Trip-hop" },
-  { tag: "grunge", label: "Grunge" },
-  { tag: "metalcore", label: "Metalcore" },
-  { tag: "emo", label: "Emo" },
-  { tag: "post-rock", label: "Post-rock" },
-  { tag: "trance", label: "Trance" },
-  { tag: "new wave", label: "New wave" },
-  { tag: "black metal", label: "Black metal" },
-  { tag: "thrash metal", label: "Thrash metal" },
-  { tag: "progressive metal", label: "Metal progresivo" },
-  { tag: "britpop", label: "Britpop" },
-  { tag: "post-punk", label: "Post-punk" },
-  { tag: "country", label: "Country" },
-  { tag: "rnb", label: "R&B" },
-  { tag: "ska", label: "Ska" },
-  { tag: "nu metal", label: "Nu metal" },
-  { tag: "power metal", label: "Power metal" },
-  { tag: "synthpop", label: "Synthpop" },
-  { tag: "pop punk", label: "Pop punk" },
-  { tag: "symphonic metal", label: "Metal sinfónico" },
-  { tag: "shoegaze", label: "Shoegaze" },
-  { tag: "doom metal", label: "Doom metal" },
-  { tag: "latin", label: "Latina" },
-  { tag: "dubstep", label: "Dubstep" },
-  { tag: "drum and bass", label: "Drum and bass" },
-  { tag: "disco", label: "Disco" },
-  { tag: "new age", label: "New age" },
-  { tag: "lo-fi", label: "Lo-fi" },
-  { tag: "folk metal", label: "Folk metal" },
-  { tag: "dream pop", label: "Dream pop" },
-  { tag: "hardcore punk", label: "Hardcore" },
-  { tag: "opera", label: "Ópera" },
-  { tag: "gospel", label: "Gospel" },
-  { tag: "k-pop", label: "K-pop" },
-  { tag: "trap", label: "Trap" },
-  { tag: "flamenco", label: "Flamenco" },
-  { tag: "tango", label: "Tango" },
-  { tag: "video game music", label: "Música de videojuegos" },
-  { tag: "salsa", label: "Salsa" },
-  { tag: "samba", label: "Samba" },
-  { tag: "reggaeton", label: "Reguetón" },
-  { tag: "hyperpop", label: "Hyperpop" },
-  { tag: "cumbia", label: "Cumbia" },
-  { tag: "bachata", label: "Bachata" },
-  { tag: "folklore", label: "Música tradicional" },
-  { tag: "merengue", label: "Merengue" },
-  { tag: "bolero", label: "Bolero" },
-  { tag: "phonk", label: "Phonk" },
-  { tag: "drill", label: "Drill" },
-  { tag: "afrobeats", label: "Afro pop" },
-  { tag: "dembow", label: "Dembow" },
-];
-const genreLabel = (tag: string) => GENRES.find((g) => g.tag === tag)?.label ?? tag;
-
-// Para el buscador de géneros: sin tildes, mayúsculas ni signos ("musica" encuentra "Música clásica")
-const plain = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9&]+/g, " ")
-    .trim();
 
 const MODES: { id: Mode; title: string; text: string }[] = [
   { id: "parecidos", title: "Parecido a lo que ya escucho", text: "Artistas cercanos a tus gustos. Pocas sorpresas." },
