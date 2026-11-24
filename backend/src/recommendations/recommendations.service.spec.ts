@@ -22,7 +22,7 @@ function setup(preferences: object = {}) {
   const shown: string[] = [];
   const prisma = {
     user: { findUniqueOrThrow: async () => ({ preferences }) },
-    taste: { findMany: async () => seeds.map((name, i) => ({ id: String(i), kind: 'ARTIST', name, artistName: null })) },
+    taste: { findMany: async () => seeds.map((name, i) => ({ id: String(i), kind: 'ARTIST', name, artistName: null, source: 'MANUAL' })) },
     favorite: { findMany: async () => [] },
     dislike: { findMany: async () => [{ id: 'd', kind: 'ARTIST', name: 'Artista 2', artistName: null }] },
     shownRecommendation: {

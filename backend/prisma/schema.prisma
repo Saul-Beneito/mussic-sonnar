@@ -72,6 +72,18 @@ enum TasteKind {
   @@map("taste_kind")
 }
 
+// De dónde sale un gusto: elegido a mano (test, Mi Música) o importado
+enum TasteSource {
+  MANUAL
+  LASTFM
+  SPOTIFY
+  APPLE
+  YOUTUBE
+  LIST
+
+  @@map("taste_source")
+}
+
 enum FavoriteKind {
   ARTIST
   TRACK
@@ -83,13 +95,14 @@ enum FavoriteKind {
 // Gustos de referencia que el usuario elige a mano (punto de partida de las recomendaciones).
 // `key` normaliza nombre + artista para no repetir el mismo gusto.
 model Taste {
-  id         String    @id @default(uuid()) @db.Uuid
-  userId     String    @map("user_id") @db.Uuid
+  id         String      @id @default(uuid()) @db.Uuid
+  userId     String      @map("user_id") @db.Uuid
   kind       TasteKind
   name       String
-  artistName String?   @map("artist_name")
+  artistName String?     @map("artist_name")
   key        String
-  createdAt  DateTime  @default(now()) @map("created_at")
+  source     TasteSource @default(MANUAL)
+  createdAt  DateTime    @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

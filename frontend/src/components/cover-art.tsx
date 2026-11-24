@@ -1,5 +1,5 @@
 // Portada abstracta generada a partir de un texto: resplandor morado, anillos de sonar y ondas.
-// Sustituye a las fotos del mockup hasta que haya imágenes reales de artistas (Last.fm / Spotify).
+// Sustituye a las fotos del mockup hasta que haya imágenes reales de artistas.
 
 function hash(text: string) {
   let h = 2166136261;

@@ -121,29 +121,22 @@ export function SynthwaveHero() {
               Elegir mis gustos
             </Link>
             <p className="mt-2.5 max-w-[240px] text-xs leading-snug text-[#c9bfe6] [text-shadow:0_1px_8px_#07060b] sm:text-[13px]">
-              Un test rápido con tus géneros, artistas y canciones favoritos. Sin cuenta y sin Spotify.
+              Un test rápido con tus géneros, artistas y canciones favoritos. Sin cuenta.
             </p>
           </div>
 
           <div className="flex flex-1 flex-col items-center text-center">
             <Link
-              href="/ajustes"
-              className="inline-flex h-12 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0614cc] px-3 text-[13px] sm:gap-2 sm:px-4 font-semibold text-white ring-1 ring-[#1db954]/70 backdrop-blur transition hover:scale-[1.03] hover:bg-[#1db954]/20 sm:text-base"
+              href="/importar"
+              className="inline-flex h-12 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0614cc] px-3 text-[13px] font-semibold text-white ring-1 ring-[#c084fc]/70 backdrop-blur transition hover:scale-[1.03] hover:bg-[#c084fc]/20 sm:gap-2 sm:px-4 sm:text-base"
             >
-              <svg viewBox="0 0 24 24" className="size-5 shrink-0" aria-hidden="true">
-                <circle cx="12" cy="12" r="12" fill="#1db954" />
-                <path
-                  d="M6.5 9.3c3.7-1.1 7.8-.8 11 1M7 12.4c3-.9 6.4-.6 9 .9M7.6 15.3c2.4-.6 4.9-.4 7 .8"
-                  fill="none"
-                  stroke="#07060b"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
+              <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" />
               </svg>
-              Conectar Spotify
+              Importar mis gustos
             </Link>
             <p className="mt-2.5 max-w-[240px] text-xs leading-snug text-[#c9bfe6] [text-shadow:0_1px_8px_#07060b] sm:text-[13px]">
-              Recomendaciones a partir de lo que ya escuchas.
+              Desde Spotify, Apple Music, YouTube Music, Last.fm o una lista.
             </p>
           </div>
         </div>

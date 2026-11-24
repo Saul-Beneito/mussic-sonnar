@@ -176,6 +176,38 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     await prisma.user.delete({ where: { id: guest.body.user.id } });
   });
 
+  it('importar: guarda el origen, no duplica y se puede quitar de una vez', async () => {
+    const server = app.getHttpServer();
+    const guest = await request(server).post('/auth/guest').expect(200);
+    const cookie = cookieFrom(guest);
+    await request(server).post('/me/tastes').set('Cookie', cookie).send({ kind: 'ARTIST', name: 'Nirvana' }).expect(201);
+    const tastes = [
+      { kind: 'ARTIST', name: 'nirvana' }, // ya estaba, elegido a mano
+      { kind: 'ARTIST', name: 'Extremoduro' },
+      { kind: 'ARTIST', name: 'Marea' },
+      { kind: 'TRACK', name: 'Salir', artistName: 'Extremoduro' },
+    ];
+    const res = await request(server).post('/me/import').set('Cookie', cookie).send({ tastes, source: 'SPOTIFY' }).expect(201);
+    expect(res.body.imported).toBe(3);
+    const list = (await request(server).get('/me/tastes').set('Cookie', cookie).expect(200)).body.items as { name: string; source: string }[];
+    expect(list.find((t) => t.name === 'Nirvana')?.source).toBe('MANUAL');
+    expect(list.filter((t) => t.source === 'SPOTIFY')).toHaveLength(3);
+    // El primero de la lista (lo más escuchado) queda como el más reciente
+    const imported = list.filter((t) => t.source === 'SPOTIFY').map((t) => t.name);
+    expect(imported.indexOf('Extremoduro')).toBeGreaterThan(imported.indexOf('Marea'));
+
+    await request(server).delete('/me/tastes').query({ source: 'MANUAL' }).set('Cookie', cookie).expect(400);
+    const del = await request(server).delete('/me/tastes').query({ source: 'SPOTIFY' }).set('Cookie', cookie).expect(200);
+    expect(del.body.removed).toBe(3);
+    const left = (await request(server).get('/me/tastes').set('Cookie', cookie).expect(200)).body.items as { name: string }[];
+    expect(left.map((t) => t.name)).toEqual(['Nirvana']);
+
+    const bad = await request(server).post('/me/import/lastfm').set('Cookie', cookie).send({ user: 'https://last.fm/user/x' }).expect(400);
+    expect(bad.body.message).toContain('no es válido');
+    await request(server).post('/me/import/resolve').send({ lines: ['x'] }).expect(401);
+    await prisma.user.delete({ where: { id: guest.body.user.id } });
+  });
+
   it('valida los datos con mensajes legibles', async () => {
     const res = await request(app.getHttpServer()).post('/auth/register').send({ email: 'x@example.com', password: '123' }).expect(400);
     expect(res.body.message).toBe('La contraseña debe tener al menos 8 caracteres');

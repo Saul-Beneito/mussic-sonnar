@@ -51,6 +51,9 @@ async function Contenido() {
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <ButtonLink href="/test">Hacer el test</ButtonLink>
+            <ButtonLink href="/importar" variant="ghost">
+              Importar lo que escucho
+            </ButtonLink>
             <ButtonLink href="/mi-musica" variant="ghost">
               Elegir a mano
             </ButtonLink>

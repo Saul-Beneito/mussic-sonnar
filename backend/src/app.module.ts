@@ -14,6 +14,7 @@ import { LastfmService } from './lastfm/lastfm.service.js';
 import { MusicController } from './lastfm/music.controller.js';
 import { MailService } from './mail/mail.service.js';
 import { MeController } from './me/me.controller.js';
+import { ImportsService } from './imports/imports.service.js';
 import { GenresService } from './genres/genres.service.js';
 import { ReccoBeatsProvider } from './sound/reccobeats.provider.js';
 import { SoundProvider } from './sound/sound-provider.js';
@@ -29,6 +30,6 @@ import { RecommendationsService } from './recommendations/recommendations.servic
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
   ],
   controllers: [HealthController, AuthController, MusicController, MeController],
-  providers: [AuthService, SessionGuard, MailService, LastfmService, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [AuthService, SessionGuard, MailService, LastfmService, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, ImportsService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

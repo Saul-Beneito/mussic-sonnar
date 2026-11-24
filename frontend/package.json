@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "node ../backend/node_modules/vitest/vitest.mjs run --root pruebas --globals",
     "lint": "eslint"
   },
   "dependencies": {

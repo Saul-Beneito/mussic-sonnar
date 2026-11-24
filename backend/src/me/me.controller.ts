@@ -9,11 +9,13 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
 import type { PublicUser } from '../auth/auth.service.js';
 import { CurrentUser, SessionGuard } from '../auth/session.js';
+import { ImportsService } from '../imports/imports.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RecommendationsService } from '../recommendations/recommendations.service.js';
 import { Throttle } from '@nestjs/throttler';
@@ -45,7 +47,20 @@ const ImportSchema = z.object({
     .array(z.object({ kind: z.enum(['ARTIST', 'TRACK', 'GENRE']), name: text, artistName: text.optional() }))
     .max(60, 'Demasiados gustos en el test'),
   preferences: PreferencesSchema.optional(),
+  source: z.enum(['MANUAL', 'LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']).default('MANUAL'),
 });
+
+const LastfmSchema = z.object({
+  user: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z][A-Za-z0-9_-]{1,14}$/, 'Ese nombre de usuario no es válido. Escribe solo el nombre, sin espacios ni enlaces.'),
+  period: z.enum(['overall', '12month', '6month', '1month']).default('overall'),
+});
+const ResolveSchema = z.object({
+  lines: z.array(z.string().trim().min(1).max(300)).min(1, 'Escribe al menos un artista o una canción').max(60, 'Como mucho 60 líneas cada vez'),
+});
+const SourceQuery = z.object({ source: z.enum(['LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']) });
 
 const MAX_TASTES = 300;
 const MAX_FAVORITES = 2000;
@@ -57,6 +72,7 @@ export function itemKey(name: string, artistName?: string | null): string {
 }
 
 const fields = { id: true, kind: true, name: true, artistName: true, createdAt: true } as const;
+const tasteFields = { ...fields, source: true } as const;
 
 @Controller('me')
 @UseGuards(SessionGuard)
@@ -64,6 +80,7 @@ export class MeController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly recommendations: RecommendationsService,
+    private readonly imports: ImportsService,
   ) {}
 
   // Recomendaciones en los tres modos (también para invitados)
@@ -82,7 +99,7 @@ export class MeController {
 
   @Get('tastes')
   async tastes(@CurrentUser() user: PublicUser) {
-    const items = await this.prisma.taste.findMany({ where: { userId: user.id }, select: fields, orderBy: { createdAt: 'asc' } });
+    const items = await this.prisma.taste.findMany({ where: { userId: user.id }, select: tasteFields, orderBy: { createdAt: 'asc' } });
     return { items };
   }
 
@@ -101,6 +118,13 @@ export class MeController {
       select: fields,
     });
     return { item };
+  }
+
+  // Quita de una vez todo lo importado de un sitio
+  @Delete('tastes')
+  async removeImported(@CurrentUser() user: PublicUser, @Query({ schema: SourceQuery }) query: z.infer<typeof SourceQuery>) {
+    const { count } = await this.prisma.taste.deleteMany({ where: { userId: user.id, source: query.source } });
+    return { removed: count };
   }
 
   @Delete('tastes/:id')
@@ -125,17 +149,35 @@ export class MeController {
     return { preferences: body };
   }
 
-  // Sube el test de gustos hecho sin cuenta. Lo que ya estaba guardado no se duplica.
+  // Lo más escuchado de una cuenta de Last.fm, para elegir qué añadir (no guarda nada)
+  @Post('import/lastfm')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  importLastfm(@Body({ schema: LastfmSchema }) body: z.infer<typeof LastfmSchema>) {
+    return this.imports.fromLastfm(body.user, body.period);
+  }
+
+  // Reconoce los artistas y canciones de una lista pegada (no guarda nada)
+  @Post('import/resolve')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  importResolve(@Body({ schema: ResolveSchema }) body: z.infer<typeof ResolveSchema>) {
+    return this.imports.resolve(body.lines);
+  }
+
+  // Guarda de una vez el test de gustos hecho sin cuenta o lo elegido al importar. Lo que ya estaba guardado no se duplica.
   @Post('import')
   async import(@CurrentUser() user: PublicUser, @Body({ schema: ImportSchema }) body: z.infer<typeof ImportSchema>) {
+    const now = Date.now();
     const current = await this.prisma.taste.count({ where: { userId: user.id } });
     const rows = body.tastes
       .filter((t) => t.kind !== 'TRACK' || t.artistName)
       .slice(0, Math.max(0, MAX_TASTES - current))
-      .map((t) => {
+      .map((t, i) => {
         const name = t.kind === 'GENRE' ? t.name.toLowerCase() : t.name;
         const artistName = t.kind === 'TRACK' ? t.artistName! : null;
-        return { userId: user.id, kind: t.kind, name, artistName, key: itemKey(name, artistName) };
+        // Los primeros (los más escuchados) quedan como los más recientes: son los que más pesan
+        return { userId: user.id, kind: t.kind, name, artistName, key: itemKey(name, artistName), source: body.source, createdAt: new Date(now - i) };
       });
     const { count } = await this.prisma.taste.createMany({ data: rows, skipDuplicates: true });
     if (body.preferences) {

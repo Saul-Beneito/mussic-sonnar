@@ -149,7 +149,7 @@ export class AuthService {
     if (!guest?.isGuest) return;
     await this.prisma.$transaction([
       this.prisma.taste.createMany({
-        data: tastes.map(({ kind, name, artistName, key }) => ({ userId, kind, name, artistName, key })),
+        data: tastes.map(({ kind, name, artistName, key, source, createdAt }) => ({ userId, kind, name, artistName, key, source, createdAt })),
         skipDuplicates: true,
       }),
       this.prisma.favorite.createMany({

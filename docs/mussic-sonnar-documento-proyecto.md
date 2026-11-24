@@ -6,7 +6,7 @@ Mockup: https://canva.link/oljdtql08t52i7b
 
 ## Estado actual y decisiones
 
-- **Público inicial:** solo el autor y un grupo pequeño de amigos (máximo 5 usuarios con Spotify conectado). No es una web pública todavía.
+- **Público inicial:** solo el autor y un grupo pequeño de amigos No es una web pública todavía.
 - **Desarrollo:** con Claude Code en el ordenador del autor, dentro de la carpeta del proyecto. Este documento vive en `docs/`.
 - **Por ahora, todo en local:** PostgreSQL (ya instalado, sin Docker), backend y frontend funcionan en el ordenador del autor. No se despliega nada.
   - Base de datos: PostgreSQL instalado en local, con una base de datos `mussic_sonnar`, usado por el backend a través de Prisma.
@@ -21,7 +21,8 @@ Mockup: https://canva.link/oljdtql08t52i7b
 - **Fase 1 terminada (2026-11-19):** ver "Fase 1: prototipo visual".
 - **Fase 2 terminada (2026-11-22):** ver "Fase 2: qué hay montado". Clave de Last.fm configurada.
 - **Fase 3 terminada (2026-11-24):** perfiles de sonido, pregunta de energía, pesos en configuración, caché en base de datos y Explorar con datos reales. Ver "Invitados y recomendaciones" y "Fase 3: qué hay montado". Probada con Last.fm, ReccoBeats y Deezer reales.
-- **Siguiente paso:** Fase 4 (Spotify). Requiere una cuenta Premium para registrar la app.
+- **Fase 4 construida (2026-11-24):** en vez de conectar Spotify, importar los gustos desde archivos de Spotify, Apple Music o YouTube Music, una cuenta de Last.fm o una lista. Ver "Fase 4: qué hay montado". Falta probar Last.fm y las listas con conexión, y los archivos con copias de datos reales.
+- **Siguiente paso:** cerrar la Fase 4 con esas pruebas y empezar la Fase 5.
 
 ## Idea y objetivo
 
@@ -38,20 +39,21 @@ Buscador musical personalizado para descubrir artistas, canciones y géneros que
 
 | Página | Contenido | Acceso |
 |---|---|---|
-| Inicio | Presentación, buscador, conectar Spotify, gustos manuales, botón para empezar | Pública |
+| Inicio | Presentación, test de gustos, importar gustos | Pública |
 | Descubrir | Recomendaciones con los 3 modos, artistas similares, canciones nuevas, descubrimientos del día | Privada |
 | Explorar | Géneros, artistas emergentes, música alternativa, nuevos estilos | Pública |
 | Mi Música | Perfil musical, artistas y géneros favoritos, estadísticas, evolución de gustos | Privada |
 | Favoritos | Artistas, canciones, álbumes y recomendaciones guardadas | Privada |
 | Login y registro | Crear cuenta, iniciar sesión, recuperar y restablecer contraseña | Pública |
-| Ajustes de cuenta | Editar datos, conectar o desconectar Spotify, privacidad, cerrar sesión, eliminar cuenta | Privada |
+| Importar | Traer gustos de Spotify, Apple Music, YouTube Music, Last.fm o una lista | Pública |
+| Ajustes de cuenta | Editar datos, importar o quitar gustos, privacidad, cerrar sesión, eliminar cuenta | Privada |
 
-Recorrido del usuario: entra, conecta Spotify o introduce sus gustos, la app analiza sus preferencias, genera su perfil musical, muestra recomendaciones y el usuario guarda lo que descubre.
+Recorrido del usuario: entra, importa o introduce sus gustos, la app analiza sus preferencias, genera su perfil musical, muestra recomendaciones y el usuario guarda lo que descubre.
 
 ## Funciones principales
 
 1. **Gustos manuales:** buscar artistas, añadir grupos y canciones, elegir géneros, varios artistas de referencia. Funciona sin Spotify y se construye primero.
-2. **Conectar Spotify:** autorización oficial con OAuth 2.0 + PKCE para leer artistas y canciones más escuchados.
+2. **Importar gustos:** desde archivos de Spotify, Apple Music o YouTube Music, Last.fm o una lista.
 3. **Recomendaciones personalizadas:** artistas, grupos, canciones, álbumes y géneros.
 4. **Artistas similares:** por género, estilo, sonido e influencias.
 5. **Artistas desconocidos:** prioridad a emergentes y menos conocidos.
@@ -96,19 +98,25 @@ En "Fuera de mi zona" también se buscan géneros vecinos que el usuario no tien
 | Last.fm API | Buscar artistas, similares, etiquetas de género, número de oyentes | Clave de API gratuita (solicitada) |
 | MusicBrainz | Metadatos fiables e identificadores comunes | Sin clave; identificarse con nombre de app |
 | [ReccoBeats](https://reccobeats.com/docs/documentation/introduction) | Características de sonido por canción; busca por ID de Spotify | API gratuita; revisar límites y condiciones |
-| Spotify Web API | Leer artistas y canciones top del usuario conectado, imágenes | App en Spotify for Developers y cuenta Premium |
+| Spotify Web API | Descartada (ver "Por qué no se conecta Spotify") | — |
+
+### Por qué no se conecta Spotify (decisión del 2026-11-24)
+
+- Máximo 5 usuarios, y el dueño de la app debe pagar Premium. El modo ampliado solo es para empresas registradas con el servicio en marcha y al menos 250.000 usuarios activos al mes.
+- La Developer Policy (15/05/2025) prohíbe crear perfiles de usuarios con su contenido (III.13) e integrarlo con contenido de otros servicios (III.5): zona gris para esta web.
+- Los términos obligan a indemnizar a Spotify y les permiten cortar el acceso cuando quieran.
+- Los archivos que cada persona descarga de su cuenta no usan esa API: no tienen límite de usuarios ni piden contraseñas.
 
 ### Límites de Spotify
 
 - Desde el 27/11/2024 las apps nuevas no pueden usar Related Artists, Recommendations, Audio Features ni Audio Analysis ([anuncio](https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api)).
 - Desde febrero de 2026 el modo desarrollo exige Spotify Premium y permite máximo 5 usuarios autorizados por app ([anuncio](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security)).
-- Para el público actual (el autor y amigos) el modo desarrollo es suficiente.
 
 ### Notas
 
 - Los datos externos se guardan en caché en la base de datos.
 - ReccoBeats va detrás de una interfaz intercambiable (alternativa de pago: [Soundcharts](https://soundcharts.com/audio-features-api)).
-- Si la web se vuelve comercial: revisar condiciones de Last.fm y ReccoBeats.
+- **Antes de abrir la web al público:** Deezer prohíbe ganar dinero con su servicio y solo permite los fragmentos con su propio reproductor (la web los pasa por el backend); Last.fm pide, hasta donde se sabe, uso no comercial y citarlos (revisar sus términos, no se han podido leer); ReccoBeats permite uso comercial.
 
 ### Prueba de ReccoBeats (2026-11-17)
 
@@ -172,7 +180,7 @@ Backend · NestJS + TypeScript
    [Auth] [Perfil] [Recomendación] [Favoritos] [Integraciones]
    │                 │                    │
 PostgreSQL        Servicio de email     APIs musicales
-(vía Prisma)      (recuperar contraseña) (Last.fm, MusicBrainz, ReccoBeats, Spotify)
+(vía Prisma)      (recuperar contraseña) (Last.fm, Deezer, ReccoBeats)
 ```
 
 | Capa | Tecnología | Dónde funciona (ahora) |
@@ -193,8 +201,8 @@ Frontend y backend se arrancan con `npm run dev`; PostgreSQL funciona como servi
 Necesario desde el principio, aunque el público sea pequeño:
 - Contraseñas con scrypt (incluido en Node, sal aleatoria por usuario).
 - Sesiones con tokens en cookies seguras (httpOnly, SameSite=Lax; Secure en producción). En la base de datos solo se guarda el hash del token.
-- Sin contraseñas de Spotify; tokens OAuth cifrados; solo los permisos necesarios.
-- Desconectar Spotify y eliminar la cuenta con todos sus datos.
+- Importar gustos sin contraseñas: los archivos se leen en el navegador y no se suben; lo leído de Last.fm no se guarda.
+- Quitar lo importado de una vez y eliminar la cuenta con todos sus datos.
 - Secretos solo en variables de entorno (`.env` fuera de GitHub).
 - Validación de datos y límite de peticiones en login y registro.
 - PostgreSQL sin puerto expuesto a internet; solo el backend se conecta a él.
@@ -214,7 +222,7 @@ Pueden esperar a que la web sea pública:
 | 1. Prototipo visual | Todas las pantallas del mockup y la navegación, con datos marcados como DEMO | Se puede recorrer toda la web en ordenador y móvil |
 | 2. Cuentas y funciones básicas | Registro, login, recuperar contraseña, búsqueda con Last.fm, selección de artistas y géneros, favoritos | Me registro, añado favoritos, cierro sesión, vuelvo y siguen ahí |
 | 3. Recomendaciones reales | Algoritmo con pesos, 3 modos, explicaciones, perfiles de sonido con ReccoBeats, caché | Con 3 artistas de partida salen recomendaciones distintas en cada modo, cada una con su motivo |
-| 4. Spotify | OAuth con PKCE, lectura de artistas y canciones top, desconexión | Conecto mi Spotify, mi perfil se rellena solo y puedo desconectarlo |
+| 4. Importar gustos | Archivos de Spotify, Apple Music y YouTube Music, cuenta de Last.fm, listas y CSV | Importo lo que escucho, elijo qué añadir, cambia mis recomendaciones y puedo quitarlo |
 | 5. Mejoras | Estadísticas, playlists, evolución de gustos, ajustes con el feedback | Lo que se acuerde al cerrar la fase 4 |
 | Más adelante: despliegue | Por decidir (idea inicial: servidor propio + Tailscale + copias de seguridad) | Mis amigos pueden usar la web desde su móvil |
 
@@ -234,7 +242,7 @@ Todas las pantallas con datos inventados, marcados con la etiqueta DEMO (`fronte
 
 | Ruta | Pantalla | Notas |
 |---|---|---|
-| `/` | Inicio | Titular, botones "Elegir mis gustos" (lleva al test, Fase 2) y "Conectar Spotify" con su explicación, enlaces "Registrarse / Ya tengo cuenta" y "Cómo funciona" |
+| `/` | Inicio | Titular, botones "Elegir mis gustos" (lleva al test, Fase 2) y "Importar mis gustos" con su explicación, enlaces "Registrarse / Ya tengo cuenta" y "Cómo funciona" |
 | `/descubrir` | Descubrir | Pestañas de los 3 modos (por defecto Descubrimiento, como dice este documento; el mockup marcaba Parecidos), % de afinidad, motivo de cada recomendación, descubrimiento del día y canciones nuevas |
 | `/explorar`, `/explorar/[genero]` | Explorar | 6 géneros del mockup, artistas emergentes y página por género |
 | `/mi-musica` | Mi Música | Perfil, estadísticas, editor de gustos manuales, artistas favoritos y evolución de gustos |
@@ -272,7 +280,7 @@ Las cuentas, los gustos y los favoritos ya se guardan en PostgreSQL. La búsqued
 | `/buscar` | Resultados de Last.fm con corazón para favoritos y "+" para añadir géneros a los gustos |
 | `/artista/[nombre]` | Ficha de Last.fm con favoritos, gustos y perfil de sonido |
 | `/favoritos` | Artistas, canciones y álbumes guardados, con opción de quitarlos |
-| `/ajustes` | Nombre, cambiar contraseña, cerrar sesión y eliminar cuenta (pide la contraseña). Spotify y privacidad siguen DEMO |
+| `/ajustes` | Nombre, cambiar contraseña, cerrar sesión y eliminar cuenta (pide la contraseña). Enlace a importar o quitar gustos. Privacidad sigue DEMO |
 
 ## Invitados y recomendaciones
 
@@ -340,11 +348,27 @@ Migración `perfiles_de_sonido`: tablas `artist_sounds`, `api_cache` y `shown_re
 
 **Explorar.** Los 82 géneros (populares, por familias, todos o buscando), "Géneros nuevos para ti" (frecuentes entre tus candidatos y que no tienes) y "Artistas emergentes para ti". Cada género (`/explorar/[etiqueta]`, `GET /music/genre`) tiene descripción, los más escuchados, los menos conocidos (puestos 151 a 200 de la etiqueta con menos de 150 mil oyentes; en géneros enormes como rock o pop se mira hasta el puesto 950), canciones y álbumes, siempre de artistas comprobados. Las etiquetas de la ficha de artista y de Buscar llevan a su género.
 
-**Otras pantallas.** Perfil de sonido en la ficha del artista (`GET /music/artist-sound`) y "Tu sonido" en Mi Música (`GET /me/sound`). Los datos DEMO de artistas y géneros se han eliminado; siguen DEMO la evolución de gustos (Fase 5), Spotify y privacidad en Ajustes. En las tarjetas de artista, los botones van debajo del texto (lo tapaban).
+**Otras pantallas.** Perfil de sonido en la ficha del artista (`GET /music/artist-sound`) y "Tu sonido" en Mi Música (`GET /me/sound`). Los datos DEMO de artistas y géneros se han eliminado; siguen DEMO la evolución de gustos (Fase 5) y privacidad en Ajustes. En las tarjetas de artista, los botones van debajo del texto (lo tapaban).
 
 **Tiempos reales:** las primeras recomendaciones de un perfil nuevo tardan unos 25 s; con los datos ya guardados, de 2 a 5 s; repetidas, al momento. Una página de género tarda de 7 a 16 s la primera vez y después es inmediata durante un día.
 
 **Tests:** 65 unitarios (incluye el criterio de "terminada": 3 artistas → tres listas distintas con motivo) y 9 e2e.
+
+## Fase 4: qué hay montado
+
+**Importar mis gustos (`/importar`, también para invitados).** Tres caminos que acaban en la misma pantalla, "Elige qué añadir", con lo más escuchado ya marcado (15 artistas y 10 canciones) y lo que ya se tiene desactivado. Migraciones `origen_gustos` y `origen_apple_youtube`: cada gusto guarda de dónde sale (`tastes.source`), y todo lo importado de un sitio se puede quitar de una vez (`DELETE /me/tastes?source=`).
+
+1. **Archivo de mi música** (`frontend/src/lib/importar*.ts`). Se lee en el navegador y no se sube. Cada archivo se reconoce por su contenido, porque los nombres cambian con el idioma y los años. De un .zip solo se abren los archivos de música (ni búsquedas, pagos, comentarios ni suscripciones); también los .zip que lleve dentro.
+   - **Spotify:** historial del último año o completo, biblioteca y playlists.
+   - **Apple Music:** copia de privacy.apple.com (historial diario, actividad, biblioteca, favoritos), biblioteca .xml de la app Música o iTunes y playlists .txt.
+   - **YouTube Music:** Google Takeout, historial en JSON o HTML y biblioteca de canciones, en español o inglés. Solo cuenta YouTube Music y los canales de artista ("Nirvana - Topic").
+   - **Puntos:** 1 por escucha (de más de 30 s si se sabe), 3 por estar en la biblioteca o una playlist, 10 por canción guardada o favorita, 20 por artista seguido. Si hay varios historiales del mismo servicio se usa el más completo.
+2. **Cuenta de Last.fm** (`POST /me/import/lastfm`): nombre de usuario y periodo. Lee lo público, no guarda nada en caché.
+3. **Pegar una lista** (`POST /me/import/resolve`): hasta 60 líneas, "Artista", "Artista - Canción" o al revés; dice cuáles no reconoce. También un CSV de playlist (Exportify, TuneMyMusic, Soundiiz).
+
+**Recomendaciones.** Los artistas y canciones de partida se reparten por turnos entre lo elegido a mano y lo importado de cada sitio (`recommendations/seeds.ts`), con sitio reservado para 2 me gusta: importar 25 artistas no borra lo que elegiste tú.
+
+**Comprobado:** 14 pruebas de los lectores con archivos de mentira (`frontend/pruebas`, `npm test`), 71 unitarias y 10 e2e del backend, y los tres caminos en el navegador. **Sin comprobar:** copias de datos reales (los formatos de Apple y YouTube salen de documentación y de otros programas) y Last.fm y las listas con conexión.
 
 ## Servicios y credenciales
 
@@ -356,7 +380,6 @@ Migración `perfiles_de_sonido`: tablas `artist_sounds`, `api_cache` y `shown_re
 | Last.fm | Datos y similitud de artistas | `LASTFM_API_KEY` | 2 | Listo |
 | Email por SMTP (p. ej. una cuenta de Gmail con contraseña de aplicación, gratis) | Recuperar contraseña | `SMTP_USER`, `SMTP_PASSWORD` | 2 | Listo (sin él, el enlace sale en la consola del backend) |
 | ReccoBeats | Perfiles de sonido | — (sin clave) | 3 | Listo |
-| Spotify for Developers | Conectar la cuenta del usuario | `SPOTIFY_CLIENT_ID`, `SPOTIFY_REDIRECT_URI` | 4 | Pendiente (requiere Premium) |
 | Despliegue (servidor, acceso remoto) | Que los amigos usen la web | — | Más adelante | Aplazado |
 
-Secreto propio del backend, generado al azar: `TOKEN_ENCRYPTION_KEY` (cifrar tokens de Spotify, Fase 4). Las sesiones no necesitan secreto: son tokens aleatorios guardados en la base de datos.
+Las sesiones no necesitan secreto: son tokens aleatorios guardados en la base de datos.

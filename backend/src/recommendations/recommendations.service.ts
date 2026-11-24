@@ -5,6 +5,7 @@ import { LastfmService } from '../lastfm/lastfm.service.js';
 import { describeSound, mergeProfiles, type EnergyPreference, type SoundProfile } from '../sound/profile.js';
 import { SoundService, soundKey } from '../sound/sound.service.js';
 import { loadConfig } from './config.js';
+import { interleave, pickSeeds } from './seeds.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { canonicalTag, firstClause, isGenreTag, rank, rankTracks, trackKey, type Candidate, type TrackRecommendation, type Mode, type Recommendation } from './scoring.js';
 
@@ -121,21 +122,19 @@ export class RecommendationsService {
 
     // Semillas: la base son tus gustos (test y Mi Música). Los me gusta solo suman un poco:
     // como mucho 3 artistas y 2 canciones, para que un solo corazón no cambie todas las recomendaciones.
-    const seedNames: string[] = [];
-    const addSeed = (n: string | null) => {
-      if (n && !seedNames.some((s) => lower(s) === lower(n))) seedNames.push(n);
-    };
-    tastes.filter((t) => t.kind === 'ARTIST').forEach((t) => addSeed(t.name));
-    tastes.filter((t) => t.kind === 'TRACK').forEach((t) => addSeed(t.artistName));
+    const tasteSeeds = [
+      ...tastes.filter((t) => t.kind === 'ARTIST').map((t) => ({ name: t.name, source: t.source })),
+      ...tastes.filter((t) => t.kind === 'TRACK').map((t) => ({ name: t.artistName ?? '', source: t.source })),
+    ];
     const likedArtists = [
       ...favorites.filter((f) => f.kind === 'ARTIST').map((f) => f.name),
       ...favorites.filter((f) => f.kind !== 'ARTIST').map((f) => f.artistName),
-    ].filter((n): n is string => !!n && !seedNames.some((s) => lower(s) === lower(n)));
-    [...new Set(likedArtists)].slice(0, 3).forEach(addSeed);
+    ].filter((n): n is string => !!n);
+    const seeds = pickSeeds(tasteSeeds, likedArtists, MAX_SEEDS);
 
     // Canciones semilla: las del test primero; de las que tienen corazón, como mucho 2
     const trackSeeds: { name: string; artist: string }[] = [];
-    for (const t of [...tastes.filter((x) => x.kind === 'TRACK'), ...favorites.filter((f) => f.kind === 'TRACK').slice(0, 2)]) {
+    for (const t of [...interleave(tastes.filter((x) => x.kind === 'TRACK')), ...favorites.filter((f) => f.kind === 'TRACK').slice(0, 2)]) {
       if (t.artistName && !trackSeeds.some((x) => trackKey(x.artist, x.name) === trackKey(t.artistName!, t.name))) {
         trackSeeds.push({ name: t.name, artist: t.artistName });
       }
@@ -146,7 +145,6 @@ export class RecommendationsService {
     const knownTracks = new Set(tastes.filter((t) => t.kind === 'TRACK' && t.artistName).map((t) => trackKey(t.artistName!, t.name)));
     dislikedTracks.forEach((k) => knownTracks.add(k));
     const genres = tastes.filter((t) => t.kind === 'GENRE').map((t) => lower(t.name)).slice(0, MAX_GENRES);
-    const seeds = seedNames.slice(0, MAX_SEEDS);
 
     const profile = {
       artists: tastes.filter((t) => t.kind === 'ARTIST').length,

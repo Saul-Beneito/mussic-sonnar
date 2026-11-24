@@ -6,7 +6,7 @@
     "postinstall": "npm --prefix frontend install && npm --prefix backend install",
     "dev": "concurrently -k -n api,web -c magenta,cyan \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
-    "test": "npm --prefix backend test",
+    "test": "npm --prefix backend test && npm --prefix frontend test",
     "db:migrate": "npm --prefix backend run db:migrate"
   },
   "devDependencies": {

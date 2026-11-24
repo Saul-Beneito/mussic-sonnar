@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -165,16 +166,10 @@ export function Ajustes({ user }: { user: User }) {
         </form>
       </Card>
 
-      <Card title="Spotify" badge={<DemoBadge />} description="Solo leeremos tus artistas y canciones más escuchados. La conexión llega en la fase 4.">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="h-2.5 w-2.5 rounded-full bg-muted/50" />
-            <span className="text-sm">No conectado</span>
-          </div>
-          <button type="button" disabled className="cursor-not-allowed rounded-xl bg-accent/40 px-5 py-2.5 text-sm font-medium text-white/70">
-            Conectar Spotify
-          </button>
-        </div>
+      <Card title="Importar mis gustos" description="Trae lo que ya escuchas en Spotify, Apple Music, YouTube Music o Last.fm, o quita lo que importaste.">
+        <Link href="/importar" className={`inline-block ${button}`}>
+          Importar o quitar
+        </Link>
       </Card>
 
       <Card title="Privacidad" badge={<DemoBadge />}>

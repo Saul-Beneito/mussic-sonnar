@@ -69,7 +69,9 @@ export interface SavedItem<K extends string = string> {
   artistName: string | null;
   createdAt: string;
 }
-export type Taste = SavedItem<TasteKind>;
+// Elegido a mano o importado
+export type TasteSource = "MANUAL" | "LASTFM" | "SPOTIFY" | "APPLE" | "YOUTUBE" | "LIST";
+export type Taste = SavedItem<TasteKind> & { source: TasteSource };
 export type Favorite = SavedItem<FavoriteKind>;
 
 export interface AlbumResult {

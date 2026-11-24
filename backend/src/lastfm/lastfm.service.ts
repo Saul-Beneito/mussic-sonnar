@@ -1,4 +1,4 @@
-import { BadGatewayException, Injectable, Logger, NotFoundException, type OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, ForbiddenException, Injectable, Logger, NotFoundException, type OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -11,6 +11,11 @@ import { isGenreTag } from '../recommendations/scoring.js';
 const API = 'https://ws.audioscrobbler.com/2.0/';
 const STALE_MS = 30 * 24 * 60 * 60 * 1000;
 const WEEK = 7 * 86400; // en segundos
+const NOT_FOUND: Record<string, string> = {
+  album: 'No hemos encontrado ese disco',
+  track: 'No hemos encontrado esa canción',
+  user: 'No existe ninguna cuenta de Last.fm con ese nombre',
+};
 // Imagen genérica (una estrella) que Last.fm devuelve cuando no tiene foto
 const PLACEHOLDER = '2a96cbd8b46e442fc41c2b86b821562f';
 
@@ -276,6 +281,31 @@ export class LastfmService implements OnModuleInit {
     return names.filter((_, i) => ok[i]);
   }
 
+  // ---- Importar gustos ----
+
+  // Lo más escuchado de una cuenta de Last.fm. Son datos de una persona: no se guardan en ninguna caché.
+  async userTop(user: string, period: string) {
+    const [artists, tracks] = await Promise.all([
+      this.call('user.getTopArtists', { user, period, limit: '40' }, 0),
+      this.call('user.getTopTracks', { user, period, limit: '25' }, 0),
+    ]);
+    const all = list<Json>(artists.topartists?.artist).map((a) => ({ name: a.name as string, plays: Number(a.playcount) || 0 }));
+    const solo = new Set(withoutCollabs(all.map((a) => a.name)));
+    return {
+      artists: all.filter((a) => solo.has(a.name)).slice(0, 25),
+      tracks: list<Json>(tracks.toptracks?.track)
+        .map((t) => ({ name: t.name as string, artist: (t.artist?.name ?? '') as string, plays: Number(t.playcount) || 0 }))
+        .filter((t) => t.name && t.artist),
+    };
+  }
+
+  // Comprueba que una canción existe (con el nombre corregido)
+  async trackInfo(artist: string, track: string): Promise<{ name: string; artist: string; listeners: number }> {
+    const data = await this.call('track.getInfo', { artist, track, autocorrect: '1' }, 86400);
+    const t = data.track as Json;
+    return { name: t.name, artist: t.artist?.name ?? artist, listeners: Number(t.listeners) || 0 };
+  }
+
   // ---- Página de un género ----
 
   // Descripción de la etiqueta (en español si existe)
@@ -337,7 +367,8 @@ export class LastfmService implements OnModuleInit {
     const hit = this.cache.get(cacheKey);
     if (hit && hit.expires > Date.now()) return hit.value as Json;
 
-    const stored = await this.prisma.apiCache.findUnique({ where: { key: cacheKey } }).catch(() => null);
+    // Sin tiempo de caché (datos de una persona) no se lee ni se guarda nada
+    const stored = ttlSeconds === 0 ? null : await this.prisma.apiCache.findUnique({ where: { key: cacheKey } }).catch(() => null);
     if (stored && stored.expiresAt.getTime() > Date.now()) {
       this.remember(cacheKey, stored.value as Json, stored.expiresAt.getTime());
       return stored.value as Json;
@@ -354,10 +385,13 @@ export class LastfmService implements OnModuleInit {
     }
     if (data.error) {
       if (data.error !== 6 && stored) return stored.value as Json;
-      if (data.error === 6) throw new NotFoundException(method.startsWith('album') ? 'No hemos encontrado ese disco' : 'No hemos encontrado ese artista');
+      if (data.error === 6) throw new NotFoundException(NOT_FOUND[method.split('.')[0]] ?? 'No hemos encontrado ese artista');
+      // 17: el usuario ha ocultado lo que escucha
+      if (data.error === 17) throw new ForbiddenException('Esa cuenta tiene oculto lo que escucha. Puede cambiarlo en los ajustes de privacidad de Last.fm.');
       this.logger.warn(`${method}: error ${data.error} ${data.message}`);
       throw new BadGatewayException('No se han podido cargar los datos. Prueba de nuevo en un momento.');
     }
+    if (ttlSeconds === 0) return data;
     const expires = Date.now() + ttlSeconds * 1000;
     this.remember(cacheKey, data, expires);
     const row = { value: data as Prisma.InputJsonObject, expiresAt: new Date(expires) };

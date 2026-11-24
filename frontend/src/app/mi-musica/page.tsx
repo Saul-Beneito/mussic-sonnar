@@ -125,6 +125,10 @@ async function Contenido() {
           Elige los artistas, canciones y géneros que más te gustan. Son el punto de partida de tus recomendaciones. También puedes{" "}
           <Link href="/test" className="text-accent-soft hover:underline">
             hacer el test de gustos
+          </Link>{" "}
+          o{" "}
+          <Link href="/importar" className="text-accent-soft hover:underline">
+            importar lo que escuchas
           </Link>
           .
         </p>
