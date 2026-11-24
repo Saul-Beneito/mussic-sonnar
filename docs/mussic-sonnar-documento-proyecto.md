@@ -44,7 +44,6 @@ Buscador musical personalizado para descubrir artistas, canciones y géneros que
 |---|---|---|
 | Inicio | Presentación, test de gustos, importar gustos | Pública |
 | Descubrir | Recomendaciones con los 3 modos, artistas similares, canciones nuevas, descubrimientos del día | Privada |
-| Explorar | Géneros, artistas emergentes, música alternativa, nuevos estilos | Pública |
 | Mi Música | Perfil musical, artistas y géneros favoritos, estadísticas, evolución de gustos | Privada |
 | Favoritos | Artistas, canciones, álbumes y recomendaciones guardadas | Privada |
 | Login y registro | Crear cuenta, iniciar sesión, recuperar y restablecer contraseña | Pública |
@@ -248,7 +247,7 @@ Todas las pantallas con datos inventados, marcados con la etiqueta DEMO (`fronte
 |---|---|---|
 | `/` | Inicio | Titular, botones "Elegir mis gustos" (lleva al test, Fase 2) y "Importar mis gustos" con su explicación, enlaces "Registrarse / Ya tengo cuenta" y "Cómo funciona" |
 | `/descubrir` | Descubrir | Pestañas de los 3 modos (por defecto Descubrimiento, como dice este documento; el mockup marcaba Parecidos), % de afinidad, motivo de cada recomendación, descubrimiento del día y canciones nuevas |
-| `/explorar`, `/explorar/[genero]` | Explorar | 6 géneros del mockup, artistas emergentes y página por género |
+| `/genero/[genero]` | Género | Artistas, emergentes, canciones y discos de un género. Explorar se quitó el 2026-11-24 (`/explorar` lleva a Descubrir) |
 | `/mi-musica` | Mi Música | Perfil, estadísticas, editor de gustos manuales, artistas favoritos y evolución de gustos |
 | `/favoritos` | Favoritos | Pestañas Artistas, Canciones y Álbumes |
 | `/artista/[slug]` | Artista | No está en el mockup. Motivo de la recomendación, perfil de sonido, canciones, similares y botón de favorito |
@@ -351,7 +350,7 @@ Migración `perfiles_de_sonido`: tablas `artist_sounds`, `api_cache` y `shown_re
 
 **Caché de Last.fm en la base de datos (`api_cache`).** Sobrevive a los reinicios y, si Last.fm no responde, se usa la última respuesta guardada (hasta 30 días caducada): lo que ya se haya visto sigue funcionando. La clave de la API no se guarda.
 
-**Explorar.** Los 82 géneros (populares, por familias, todos o buscando), "Géneros nuevos para ti" (frecuentes entre tus candidatos y que no tienes) y "Artistas emergentes para ti". Cada género (`/explorar/[etiqueta]`, `GET /music/genre`) tiene descripción, los más escuchados, los menos conocidos (puestos 151 a 200 de la etiqueta con menos de 150 mil oyentes; en géneros enormes como rock o pop se mira hasta el puesto 950), canciones y álbumes, siempre de artistas comprobados. Las etiquetas de la ficha de artista y de Buscar llevan a su género.
+**Explorar (quitado el 2026-11-24).** Sus páginas de género siguen en `/genero/[genero]`, a las que se llega desde las fichas de artistas y discos, la búsqueda y las estadísticas. Antes: Los 82 géneros (populares, por familias, todos o buscando), "Géneros nuevos para ti" (frecuentes entre tus candidatos y que no tienes) y "Artistas emergentes para ti". Cada género (`/explorar/[etiqueta]`, `GET /music/genre`) tiene descripción, los más escuchados, los menos conocidos (puestos 151 a 200 de la etiqueta con menos de 150 mil oyentes; en géneros enormes como rock o pop se mira hasta el puesto 950), canciones y álbumes, siempre de artistas comprobados. Las etiquetas de la ficha de artista y de Buscar llevan a su género.
 
 **Otras pantallas.** Perfil de sonido en la ficha del artista (`GET /music/artist-sound`) y "Tu sonido" en Mi Música (`GET /me/sound`). Los datos DEMO de artistas y géneros se han eliminado. En las tarjetas de artista, los botones van debajo del texto (lo tapaban).
 
@@ -390,7 +389,7 @@ Migración `playlists_y_aprendizaje`: tablas `playlists` y `playlist_items`, aju
 
 **Ya no queda nada DEMO.** El interruptor "Mostrar mi perfil a mis amigos" se ha quitado: en la web no hay amigos.
 
-**Comprobado:** 142 pruebas unitarias y 13 e2e del backend, 22 del frontend, y las pantallas en el navegador con las APIs reales (2026-11-24): playlists nuevas en 2 a 8 s (hasta 15 s si hay que calcular perfiles de sonido), aprendizaje con 10 opiniones y apagado en Ajustes.
+**Comprobado:** 145 pruebas unitarias y 13 e2e del backend, 22 del frontend, y las pantallas en el navegador con las APIs reales (2026-11-24): playlists nuevas en 2 a 8 s (hasta 15 s si hay que calcular perfiles de sonido), aprendizaje con 10 opiniones y apagado en Ajustes.
 
 ## Idiomas
 
@@ -415,6 +414,13 @@ Descubrir no espera a tenerlo todo (2026-11-24). Al guardar el test (`POST /me/i
 - **Servidor (`recommendations/progress.ts`, `Job`):** un solo cálculo por perfil aunque lo pidan varias páginas. Orden: 6 artistas, 12, discos y canciones de esos, y el resto según llegan los perfiles de sonido y los idiomas.
 - **Página (`descubrir/en-vivo.tsx`, `lib/progreso.ts`):** lo que ya se ve no se mueve, lo nuevo va debajo. Al recargar sale ordenado por afinidad. Tras un cambio de gustos se deja lo anterior hasta tener lo nuevo; si cambia el idioma, se empieza de cero.
 - **Tiempos con todo sin guardar:** primeros artistas a los 2-5 s (antes 20-25 s) y todo a los 14-20 s. Con un idioma ajeno a tus gustos, entre 5 y 10 s.
+
+## Géneros
+
+293 géneros (antes 82), los mismos en el test y en las fichas de artistas y discos. Se compararon con las etiquetas de 5.062 artistas (1.122 de los más escuchados): antes solo el 57 % estaba en el test, ahora el 86 % (90 % en los populares). Lo que queda son etiquetas muy raras o que no son géneros, y no se enseñan; si un artista no tiene ninguno de la lista (64 de 5.062), salen los suyos.
+- **Listas:** `frontend/src/lib/genres.ts` (nombre y familia) y `backend/src/genres/genre-tags.ts` (etiquetas y otras formas de escribirlas: "rap francais" → Rap francés). Una prueba comprueba que son iguales.
+- **Lugares y lenguas no son géneros:** galiza, català, basque, brasil… ya no salen como género.
+- **Test:** a la vista están los 82 de siempre; los 211 añadidos (`searchOnly`) solo salen al buscarlos.
 
 ## Servicios y credenciales
 

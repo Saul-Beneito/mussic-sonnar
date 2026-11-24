@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../generated/prisma/client.js';
 import { normalizeName } from '../images/artist-images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { isGenreTag } from '../recommendations/scoring.js';
+import { canonicalTag, isGenreTag, isListedGenre, listedGenres } from '../recommendations/scoring.js';
 import { cuts, mainArtist } from './solo.js';
 
 // Cliente de la API de Last.fm (solo lectura, con la API key; no usa el shared secret).
@@ -246,8 +246,8 @@ export class LastfmService implements OnModuleInit {
       url: a.url,
       // Biografía en español si existe; si no, en inglés
       bio: cleanBio(infoEs.artist?.bio?.summary) ?? cleanBio(a.bio?.summary),
-      // Sin países, décadas ni "seen live"
-      tags: list<Json>(a.tags?.tag).map((t) => t.name as string).filter((t) => isGenreTag(t.toLowerCase())),
+      // Los mismos géneros que se pueden elegir en el test (sin países, décadas ni "seen live")
+      tags: listedGenres(list<Json>(a.tags?.tag).map((t) => String(t.name))),
       topTracks: list<Json>(tracks.toptracks?.track).map((t) => ({ name: t.name, listeners: Number(t.listeners) || 0 })),
       topAlbums: list<Json>(albums.topalbums?.album)
         .filter((al) => al.name && al.name !== '(null)')
@@ -318,9 +318,7 @@ export class LastfmService implements OnModuleInit {
       image: image(a.image),
       listeners: Number(a.listeners) || 0,
       playcount: Number(a.playcount) || 0,
-      tags: list<Json>(a.tags?.tag)
-        .map((t) => String(t.name))
-        .filter((t) => isGenreTag(t.toLowerCase())),
+      tags: listedGenres(list<Json>(a.tags?.tag).map((t) => String(t.name))),
       description: cleanBio(infoEs.album?.wiki?.summary) ?? cleanBio(a.wiki?.summary),
       tracks: list<Json>(a.tracks?.track).map((t) => ({ name: t.name as string, duration: Number(t.duration) || 0 })),
     };
@@ -506,7 +504,9 @@ export class LastfmService implements OnModuleInit {
       const exact = await this.call('tag.getInfo', { tag: q }, 86400).catch(() => ({}) as Json);
       if (Number(exact.tag?.total) > 0 || Number(exact.tag?.reach) > 0) matches.unshift(lower);
     }
-    return [...new Set(matches)].slice(0, 8);
+    // Primero los de la lista del test, y sin lo que no son géneros
+    const found = [...new Set(matches.map(canonicalTag))].filter(isGenreTag);
+    return [...found.filter(isListedGenre), ...found.filter((t) => !isListedGenre(t))].slice(0, 8);
   }
 
   private async call(method: string, params: Record<string, string>, ttlSeconds: number): Promise<Json> {

@@ -7,6 +7,7 @@ import { Portada } from "@/components/portada";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { ArtistTile } from "@/components/ui";
 import { apiGet } from "@/lib/api-server";
+import { genreLabel } from "@/lib/genres";
 import { albumHref, artistHref, type MoreResult, type MoreSection } from "@/lib/types";
 
 // Secciones extra y variadas. Cuantos más datos hay de la persona, más salen.
@@ -18,13 +19,20 @@ export async function MasParaTi({ favIds }: { favIds: Record<string, string> }) 
       <Nivel level={data.level} count={data.sections.length} />
       {data.sections.map((s) => (
         <section key={s.id}>
-          <h3 className="text-xl font-semibold tracking-tight first-letter:uppercase">{s.title}</h3>
+          <h3 className="text-xl font-semibold tracking-tight first-letter:uppercase">{titulo(s)}</h3>
           <p className="mt-1 mb-5 text-sm text-muted">{s.subtitle}</p>
           <Contenido section={s} favIds={favIds} />
         </section>
       ))}
     </div>
   );
+}
+
+// Los géneros, con su nombre en español
+function titulo(s: MoreSection): string {
+  const [kind, tag] = s.id.split(":");
+  if (kind === "genero") return `Imprescindibles de ${genreLabel(tag)}`;
+  return kind === "nuevo" ? `Para asomarte a ${genreLabel(tag)}` : s.title;
 }
 
 function Contenido({ section, favIds }: { section: MoreSection; favIds: Record<string, string> }) {

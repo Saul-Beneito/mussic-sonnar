@@ -29,6 +29,8 @@ const ENERGY: { id: Energy; title: string; text: string }[] = [
   { id: "energia", title: "Con energía", text: "Para moverme, entrenar o salir." },
 ];
 
+// Los géneros que se ven sin buscar
+const VISIBLE_GENRES = GENRES.filter((g) => !g.searchOnly);
 const STEPS = ["Géneros", "Artistas", "Canciones", "Preferencias", "Resultado"];
 
 // Espera a estar en el navegador para leer lo guardado (en el servidor no hay localStorage)
@@ -247,7 +249,7 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
           {step === 0 && (
             <>
               <h2 className="text-2xl font-semibold tracking-tight">¿Qué géneros te gustan?</h2>
-              <p className="mt-2 text-muted">Elige todos los que quieras. Están ordenados de más a menos popular.</p>
+              <p className="mt-2 text-muted">Elige todos los que quieras. Están ordenados de más a menos popular; si no ves el tuyo, búscalo.</p>
 
               <div className="relative mt-6 max-w-md">
                 <label htmlFor="buscar-genero" className="sr-only">
@@ -268,21 +270,24 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
                 />
               </div>
 
-              {/* Los elegidos se ven siempre, aunque no coincidan con la búsqueda */}
-              {genreQuery.trim() && a.genres.length > 0 && (
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-muted">Elegidos:</span>
-                  {a.genres.map((t) => (
-                    <Chip key={t} selected onClick={() => update({ genres: toggle(a.genres, t) })}>
-                      {genreLabel(t)}
-                    </Chip>
-                  ))}
-                </div>
-              )}
+              {/* Los elegidos se ven siempre, aunque no coincidan con la búsqueda o solo salgan al buscarlos */}
+              {(() => {
+                const picked = genreQuery.trim() ? a.genres : a.genres.filter((t) => !VISIBLE_GENRES.some((g) => g.tag === t));
+                return picked.length === 0 ? null : (
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-muted">Elegidos:</span>
+                    {picked.map((t) => (
+                      <Chip key={t} selected onClick={() => update({ genres: toggle(a.genres, t) })}>
+                        {genreLabel(t)}
+                      </Chip>
+                    ))}
+                  </div>
+                );
+              })()}
 
               {(() => {
                 const q = plain(genreQuery);
-                const visible = q ? GENRES.filter((g) => plain(g.label).includes(q) || plain(g.tag).includes(q)) : GENRES;
+                const visible = q ? GENRES.filter((g) => plain(g.label).includes(q) || plain(g.tag).includes(q)) : VISIBLE_GENRES;
                 if (visible.length === 0) {
                   return <p className="mt-6 text-sm text-muted">No hay ningún género con «{genreQuery.trim()}».</p>;
                 }

@@ -8,7 +8,7 @@ import { CoverArt } from "@/components/cover-art";
 import { Portada } from "@/components/portada";
 import { ArtistTile, PageHeader, SectionTitle, inputClass } from "@/components/ui";
 import { apiGet, getCurrentUser, getFavorites, getTastes } from "@/lib/api-server";
-import { genreHref } from "@/lib/genres";
+import { genreHref, genreLabel } from "@/lib/genres";
 import { albumHref, artistHref, formatCount, itemKey, type SearchResults } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Buscar" };
@@ -48,9 +48,9 @@ async function Resultados({ searchParams }: { searchParams: PageProps<"/buscar">
           <SectionTitle>Géneros</SectionTitle>
           <ul className="flex flex-wrap gap-2">
             {results.genres.map((g) => (
-              <li key={g} className="inline-flex items-center gap-1 rounded-full border border-accent/50 py-1 pr-1 pl-4 text-sm capitalize">
+              <li key={g} className="inline-flex items-center gap-1 rounded-full border border-accent/50 py-1 pr-1 pl-4 text-sm first-letter:uppercase">
                 <Link href={genreHref(g)} className="hover:text-accent-soft">
-                  {g}
+                  {genreLabel(g)}
                 </Link>
                 <BotonGuardar list="tastes" kind="GENRE" name={g} savedId={tasteId(g)} loggedIn={loggedIn} size="sm" />
               </li>

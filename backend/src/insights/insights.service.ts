@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { LastfmService } from '../lastfm/lastfm.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { loadConfig } from '../recommendations/config.js';
-import { canonicalTag, isGenreTag, type Mode } from '../recommendations/scoring.js';
+import { canonicalTag, listedGenres, type Mode } from '../recommendations/scoring.js';
 import { SoundService, soundKey } from '../sound/sound.service.js';
 import { evolution, tagShares, type Evolution, type TasteEvent } from './evolution.js';
 import { learn, type Learning, type Reaction } from './learning.js';
@@ -142,7 +142,7 @@ export class InsightsService {
       this.sounds.profiles(list.map(([, a]) => a.name), 2000),
     ]);
     const events = list.flatMap(([key, a], i): TasteEvent[] => {
-      const own = [...new Set(tags[i].map(canonicalTag))].filter((t) => isGenreTag(t) && t !== a.name.toLowerCase()).slice(0, TAG_WEIGHTS.length);
+      const own = listedGenres(tags[i]).filter((t) => t !== a.name.toLowerCase()).slice(0, TAG_WEIGHTS.length);
       const sound = profiles.get(key);
       if (own.length === 0 && !sound) return [];
       return [{ date: a.date, tags: Object.fromEntries(own.map((t, j) => [t, TAG_WEIGHTS[j]])), energy: sound?.energy, valence: sound?.valence }];

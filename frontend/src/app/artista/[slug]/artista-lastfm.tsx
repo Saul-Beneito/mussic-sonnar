@@ -9,7 +9,7 @@ import { Portada } from "@/components/portada";
 import { PerfilSonido, PerfilSonidoCargando } from "@/components/perfil-sonido";
 import { ArtistTile, SectionTitle } from "@/components/ui";
 import { apiGet, getCurrentUser, getFavorites, getTastes } from "@/lib/api-server";
-import { genreHref } from "@/lib/genres";
+import { genreHref, genreLabel } from "@/lib/genres";
 import { albumHref, formatCount, itemKey, type ArtistInfo, type SoundProfile } from "@/lib/types";
 
 // Aparte, para no retrasar la página: la primera vez que se pide un artista puede tardar unos segundos
@@ -70,9 +70,9 @@ export async function ArtistaLastfm({ name }: { name: string }) {
             {artist.tags.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-2">
                 {artist.tags.map((g) => (
-                  <li key={g} className="inline-flex items-center gap-1 rounded-full border border-accent/50 py-1 pr-1 pl-4 text-sm capitalize">
+                  <li key={g} className="inline-flex items-center gap-1 rounded-full border border-accent/50 py-1 pr-1 pl-4 text-sm first-letter:uppercase">
                     <Link href={genreHref(g)} className="hover:text-accent-soft">
-                      {g}
+                      {genreLabel(g)}
                     </Link>
                     <BotonGuardar
                       list="tastes"

@@ -11,6 +11,7 @@ import { Portada } from "@/components/portada";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { SectionTitle } from "@/components/ui";
 import { api } from "@/lib/api-client";
+import { genreLabel } from "@/lib/genres";
 import { idiomasTexto } from "@/lib/idiomas";
 import { advance, initialState, reload, share, type LiveState } from "@/lib/progreso";
 import { albumHref, artistHref, formatCount, itemKey, type Favorite, type Progress } from "@/lib/types";
@@ -227,7 +228,7 @@ export function EnVivo({ initial, favorites, mas }: { initial: Progress; favorit
           <Link href={artistHref(delDia.name)} className="group relative block overflow-hidden rounded-2xl border border-line">
             <ArtistImage name={delDia.name} size="xl" variant="genre" className="aspect-[16/9] w-full transition duration-500 group-hover:scale-105 sm:aspect-[21/9]" />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-6">
-              <p className="text-xs tracking-[0.14em] text-accent-soft uppercase">{delDia.tags.join(" · ")}</p>
+              <p className="text-xs tracking-[0.14em] text-accent-soft uppercase">{delDia.tags.map(genreLabel).join(" · ")}</p>
               <h3 className="mt-1 text-3xl font-semibold tracking-tight">{delDia.name}</h3>
               <p className="mt-1 text-sm text-foreground/80">
                 {formatCount(delDia.listeners)} oyentes · {delDia.reason}

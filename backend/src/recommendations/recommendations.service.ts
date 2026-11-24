@@ -15,7 +15,7 @@ import { arrange, type MoreSection } from './more.js';
 import { Job } from './progress.js';
 import { interleave, pickSeeds } from './seeds.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { canonicalTag, firstClause, isGenreTag, rank, rankTracks, trackKey, type Candidate, type RankOptions, type TrackRecommendation, type Mode, type Recommendation } from './scoring.js';
+import { canonicalTag, firstClause, isGenreTag, isListedGenre, rank, rankTracks, trackKey, type Candidate, type RankOptions, type TrackRecommendation, type Mode, type Recommendation } from './scoring.js';
 
 // Recomendaciones a partir de los gustos y favoritos del usuario (Fase 3):
 // 1. Semillas: tus artistas (de gustos, canciones y favoritos) y tus géneros.
@@ -531,7 +531,7 @@ export class RecommendationsService {
       for (const t of [...radio, ...fill].filter((x) => !x.playable)) if (tracks.length < limits.tracks) tracks.push(t);
 
       // Géneros nuevos: los más frecuentes entre los candidatos, con los artistas tuyos que llevan a ellos
-      const newGenres = sortedTags.slice(0, 8).map(([tag]) => {
+      const newGenres = sortedTags.filter(([tag]) => isListedGenre(tag)).slice(0, 8).map(([tag]) => {
         const via = new Map<string, number>();
         best.filter((c) => c.tags.slice(0, 5).includes(tag)).flatMap((c) => c.links).forEach((l) => via.set(l.seed, (via.get(l.seed) ?? 0) + 1));
         const top = [...via.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n]) => n);

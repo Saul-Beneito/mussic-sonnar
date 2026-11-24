@@ -3,6 +3,7 @@
 //   género · similitud musical (perfil de sonido y similitud de Last.fm) · relacionados · descubrimiento
 // Los pesos están en config/recomendaciones.json (ver config.ts).
 
+import { GENRE_ALIASES, GENRE_TAGS } from '../genres/genre-tags.js';
 import { CONFIDENT_TRACKS, describeSound, energyFit, soundSimilarity, type EnergyPreference, type SoundProfile } from '../sound/profile.js';
 import { DEFAULT_CONFIG, type RecommendationConfig } from './config.js';
 
@@ -49,7 +50,8 @@ const NOT_GENRE_WORDS = new Set(
   `colombia|peru|peruvian|chile|venezuela|venezuelan|uruguay|ecuador|bolivia|paraguay|cuba|cuban|puerto rico|puerto rican|dominican|dominican republic|panama|guatemala|costa rica
   |france|germany|sweden|norway|norwegian|finland|finnish|denmark|danish|iceland|icelandic|netherlands|dutch|belgium|belgian|italy|portugal|portuguese|greece|greek|turkey|turkish|russia|russian|ukraine|ukrainian|poland|polish|czech|hungary|hungarian|romania|romanian|austria|austrian|switzerland|swiss|ireland|scotland|wales|welsh|england|united kingdom|united states|america|canada|australia|new zealand|japan|korea|china|chinese|taiwan|thai|indonesia|indonesian|india|indian|israel|africa|african|nigeria|nigerian|europe|european|scandinavian|latin america
   |london|manchester|bristol|glasgow|new york|new york city|nyc|brooklyn|los angeles|california|san francisco|bay area|seattle|portland|chicago|detroit|atlanta|texas|austin|houston|memphis|nashville|boston|philadelphia|vancouver|toronto|montreal|quebec|berlin|paris|madrid|barcelona|sevilla|andalucia|galicia|euskadi|valencia|catalonia|catalan|melbourne|sydney|tokyo|medellin|buenos aires
-  |4ad|creation records|sub pop|matador|warp|ninja tune|captured tracks|domino|rough trade|epitaph|fueled by ramen|under 2000 listeners|underrated|legend|legends|genius|epic|sexy|cool|amazing|good|best|fun|sad|happy|chill vibes|male|female|male vocalist|female vocalist|female fronted|female fronted metal|vocal|vocals|singer|singers|guitar|guitarist|piano|bass|drums|guitar virtuoso|instrumental|live|covers|cover|remix|supergroup|duo|trio|band|bands|lgbt|lgbtq|queer|gay|black|death|suicide|drugs|summer|oldies|classic|modern|new|old|other|unknown|spotify|youtube|tiktok|itunes|bandcamp|soundcloud`
+  |4ad|creation records|sub pop|matador|warp|ninja tune|captured tracks|domino|rough trade|epitaph|fueled by ramen|under 2000 listeners|underrated|legend|legends|genius|epic|sexy|cool|amazing|good|best|fun|sad|happy|chill vibes|male|female|male vocalist|female vocalist|female fronted|female fronted metal|vocal|vocals|singer|singers|guitar|guitarist|piano|bass|drums|guitar virtuoso|instrumental|live|covers|cover|remix|supergroup|duo|trio|band|bands|lgbt|lgbtq|queer|gay|black|death|suicide|drugs|summer|oldies|classic|modern|new|old|other|unknown|spotify|youtube|tiktok|itunes|bandcamp|soundcloud
+  |galiza|galego|galician|catala|catalans|catalunya|basque|euskara|euskera|euskal herria|euskal musika|nederlandstalig|nederlands|the netherlands|deutsch|polskie|arabic|egypt|egyptian|lebanon|lebanese|brasil|brazilian music|musica brasileira|italia|italiano|italiana|musica italiana|francais|francophone|quebecois|latinoamerica|composer|my top songs|final fantasy|touhou|bts|x factor|swag|goat|political|comedy|trumpet|urban|underground|west coast|disney|eurovision|girl group|girl groups`
     .split('|')
     .map((t) => t.trim()),
 );
@@ -57,15 +59,23 @@ export const isGenreTag = (t: string) => !NOT_GENRE.test(t) && !NOT_GENRE_WORDS.
 
 // La misma etiqueta se escribe de varias formas ("dreampop", "dream-pop", "hip hop", "r&b")
 const squash = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9&]/g, '');
-const ALIASES: Record<string, string> = { 'r&b': 'rnb', dnb: 'drum and bass', 'drum&bass': 'drum and bass', drumnbass: 'drum and bass', regueton: 'reggaeton', electronica: 'electronic' };
-const CANON = new Map(
-  ['dream pop', 'hip-hop', 'trip-hop', 'post-rock', 'post-punk', 'post-hardcore', 'synthpop', 'lo-fi', 'nu metal', 'pop punk', 'k-pop', 'j-pop', 'indie pop', 'indie rock', 'indie folk', 'new wave', 'drum and bass', 'singer-songwriter', 'noise pop', 'noise rock', 'alt-country', 'electropop', 'chillwave', 'darkwave', 'krautrock', 'metalcore', 'folk rock', 'hard rock', 'pop rock', 'surf rock', 'psychedelic rock', 'progressive rock', 'trap', 'reggaeton'].map(
-    (t) => [squash(t), t],
-  ),
+const ALIASES = new Map(
+  Object.entries({ 'r&b': 'rnb', dnb: 'drum and bass', 'drum&bass': 'drum and bass', drumnbass: 'drum and bass', regueton: 'reggaeton', electronica: 'electronic', ...GENRE_ALIASES }).map(([k, v]) => [squash(k), v]),
 );
+const CANON = new Map(GENRE_TAGS.map((t) => [squash(t), t]));
+const GENRE_SET = new Set(GENRE_TAGS);
 export function canonicalTag(tag: string): string {
   const t = tag.trim().toLowerCase();
-  return ALIASES[squash(t)] ?? CANON.get(squash(t)) ?? t;
+  return CANON.get(squash(t)) ?? ALIASES.get(squash(t)) ?? t;
+}
+
+// Los géneros de un artista que se enseñan: los mismos que se pueden elegir en el test. Si no tiene ninguno de la
+// lista (estilos muy raros), los suyos tal cual.
+export const isListedGenre = (t: string) => GENRE_SET.has(t);
+export function listedGenres(tags: string[]): string[] {
+  const all = [...new Set(tags.map(canonicalTag))].filter(isGenreTag);
+  const listed = all.filter(isListedGenre);
+  return listed.length ? listed : all;
 }
 
 // 1 000 oyentes o menos → 1; 3 millones o más → 0 (escala logarítmica)

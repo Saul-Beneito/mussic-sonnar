@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { getTastes } from "@/lib/api-server";
 import "../app/synthwave.css";
 
 // Portada synthwave del inicio (elegida entre las propuestas de docs/estilos).
@@ -25,6 +27,27 @@ const ondas = [
   { x: 53, y: 42, h: 16, d: -0.3 },
   { x: 56, y: 45, h: 10, d: -0.5 },
 ];
+
+// Elegir los gustos, o editarlos si ya hay
+function BotonGustos({ editar }: { editar: boolean }) {
+  return (
+    <>
+      <Link
+        href={editar ? "/mi-musica" : "/test"}
+        className="sw-boton inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-white shadow-[0_0_24px_#e14fd155] transition hover:scale-[1.03] sm:text-base"
+      >
+        {editar ? "Editar mis gustos" : "Elegir mis gustos"}
+      </Link>
+      <p className="mt-2.5 max-w-[240px] text-xs leading-snug text-[#c9bfe6] [text-shadow:0_1px_8px_#07060b] sm:text-[13px]">
+        {editar ? "Añade o quita los géneros, artistas y canciones que ya has elegido." : "Un test rápido con tus géneros, artistas y canciones favoritos. Sin cuenta."}
+      </p>
+    </>
+  );
+}
+
+async function BotonGustosUsuario() {
+  return <BotonGustos editar={(await getTastes()).length > 0} />;
+}
 
 function Disco() {
   return (
@@ -114,15 +137,9 @@ export function SynthwaveHero() {
       <div className="absolute inset-x-0 bottom-[clamp(20px,5svh,56px)] z-10 px-4">
         <div className="mx-auto flex w-full max-w-[600px] items-start justify-center gap-3 sm:gap-5">
           <div className="flex flex-1 flex-col items-center text-center">
-            <Link
-              href="/test"
-              className="sw-boton inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-white shadow-[0_0_24px_#e14fd155] transition hover:scale-[1.03] sm:text-base"
-            >
-              Elegir mis gustos
-            </Link>
-            <p className="mt-2.5 max-w-[240px] text-xs leading-snug text-[#c9bfe6] [text-shadow:0_1px_8px_#07060b] sm:text-[13px]">
-              Un test rápido con tus géneros, artistas y canciones favoritos. Sin cuenta.
-            </p>
+            <Suspense fallback={<BotonGustos editar={false} />}>
+              <BotonGustosUsuario />
+            </Suspense>
           </div>
 
           <div className="flex flex-1 flex-col items-center text-center">

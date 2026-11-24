@@ -31,7 +31,7 @@ export function pickVerified<T extends { artist: string }>(items: T[], verified:
     .slice(0, max);
 }
 
-// Datos de la página de un género en Explorar.
+// Datos de la página de un género.
 @Injectable()
 export class GenresService {
   constructor(private readonly lastfm: LastfmService) {}

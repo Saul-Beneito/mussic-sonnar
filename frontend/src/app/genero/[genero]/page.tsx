@@ -12,7 +12,7 @@ import { apiGet, getCurrentUser, getFavorites, getTastes } from "@/lib/api-serve
 import { genreHue, genreLabel } from "@/lib/genres";
 import { albumHref, artistHref, formatCount, itemKey, type GenrePage } from "@/lib/types";
 
-type Params = PageProps<"/explorar/[genero]">["params"];
+type Params = PageProps<"/genero/[genero]">["params"];
 
 async function tagFrom(params: Params) {
   const { genero } = await params;
@@ -157,8 +157,8 @@ async function Genero({ params }: { params: Params }) {
       <div className="relative h-56 overflow-hidden border-b border-line sm:h-72">
         <CoverArt seed={tag} hue={genreHue(tag)} variant="genre" className="absolute inset-0 h-full w-full" />
         <div className="relative mx-auto flex h-full max-w-6xl flex-col justify-end px-4 pb-8 sm:px-6">
-          <Link href="/explorar" className="mb-auto pt-6 text-sm text-foreground/70 hover:text-foreground">
-            ← Explorar
+          <Link href="/descubrir" className="mb-auto pt-6 text-sm text-foreground/70 hover:text-foreground">
+            ← Descubrir
           </Link>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h1 className="text-4xl font-semibold tracking-tight uppercase sm:text-6xl">{genreLabel(tag)}</h1>
@@ -178,7 +178,7 @@ async function Genero({ params }: { params: Params }) {
 }
 
 // Leer los parámetros de la URL dentro de <Suspense> permite que la navegación sea instantánea (Next 16).
-export default function Page({ params }: PageProps<"/explorar/[genero]">) {
+export default function Page({ params }: PageProps<"/genero/[genero]">) {
   return (
     <Suspense fallback={<main className="flex-1" />}>
       <Genero params={params} />

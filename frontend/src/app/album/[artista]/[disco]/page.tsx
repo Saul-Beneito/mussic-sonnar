@@ -9,6 +9,7 @@ import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { Portada } from "@/components/portada";
 import { SectionTitle } from "@/components/ui";
 import { apiGet, getCurrentUser, getFavorites } from "@/lib/api-server";
+import { genreHref, genreLabel } from "@/lib/genres";
 import { artistHref, itemKey, type AlbumPage } from "@/lib/types";
 
 type Params = PageProps<"/album/[artista]/[disco]">["params"];
@@ -111,8 +112,10 @@ async function Album({ params }: { params: Params }) {
             {album.tags.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-2">
                 {album.tags.map((t) => (
-                  <li key={t} className="rounded-full border border-accent/50 px-3 py-1 text-sm capitalize">
-                    {t}
+                  <li key={t} className="rounded-full border border-accent/50 px-3 py-1 text-sm">
+                    <Link href={genreHref(t)} className="hover:text-accent-soft">
+                      {genreLabel(t)}
+                    </Link>
                   </li>
                 ))}
               </ul>
