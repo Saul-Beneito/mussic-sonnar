@@ -18,7 +18,7 @@ Mockup: https://canva.link/oljdtql08t52i7b
   - Confirmar los pesos de los tres modos de recomendación (se cambian en `backend/config/recomendaciones.json`).
 - **Hecho:** prueba de cobertura de ReccoBeats con 20 artistas emergentes (2026-11-17): 20/20 con perfil de sonido. Segunda prueba con 48 artistas muy pequeños: 65 % con perfil útil. Ver "Prueba de ReccoBeats".
 - **Fase 0 terminada (2026-11-19):** ver "Fase 0: qué hay montado".
-- **Repositorio:** https://github.com/Saul-Beneito/mussic-sonnar (privado, rama `main`).
+- **Repositorio:** https://github.com/Saul-Beneito/mussic-sonnar (privado, rama `main`). A `main` solo se entra con un pull request y con el frontend y el backend sin errores (ver «Subir cambios» en el README).
 - **Fase 1 terminada (2026-11-19):** ver "Fase 1: prototipo visual".
 - **Fase 2 terminada (2026-11-22):** ver "Fase 2: qué hay montado". Clave de Last.fm configurada.
 - **Fase 3 terminada (2026-11-24):** perfiles de sonido, pregunta de energía, pesos en configuración, caché en base de datos y Explorar con datos reales. Ver "Invitados y recomendaciones" y "Fase 3: qué hay montado". Probada con Last.fm, ReccoBeats y Deezer reales.
