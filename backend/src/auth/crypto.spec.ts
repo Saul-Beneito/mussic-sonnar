@@ -1,5 +1,5 @@
 import { DUMMY_HASH, hashPassword, newToken, sha256, verifyPassword } from './crypto.js';
-import { itemKey } from '../me/me.controller.js';
+import { itemKey } from '../me/item-key.js';
 
 describe('contraseñas', () => {
   it('verifica la contraseña correcta y rechaza otra', async () => {

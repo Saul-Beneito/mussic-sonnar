@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import type { Favorite, Taste, User } from "./types";
+import type { Favorite, Taste, User, ListenSummary } from "./types";
 
 // Llamadas al backend desde componentes de servidor. Reenvían la cookie de sesión del navegador.
 // Se usan dentro de <Suspense>, porque leer cookies hace la página dinámica.
@@ -34,4 +34,8 @@ export async function getTastes(): Promise<Taste[]> {
 
 export async function getFavorites(): Promise<Favorite[]> {
   return (await apiGet<{ items: Favorite[] }>("/me/favorites"))?.items ?? [];
+}
+
+export async function getListens(): Promise<ListenSummary | null> {
+  return apiGet<ListenSummary>("/me/listens");
 }

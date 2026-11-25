@@ -11,6 +11,7 @@ import { apiGet, getCurrentUser, getFavorites, getTastes } from "@/lib/api-serve
 import { artistHref, type UserSound } from "@/lib/types";
 import { SelectorIdiomas } from "@/components/idiomas";
 import { EditorGustos } from "./editor-gustos";
+import { Escuchas } from "./escuchas";
 import { Estadisticas } from "./estadisticas";
 
 export const metadata: Metadata = { title: "Mi Música" };
@@ -158,6 +159,10 @@ async function Contenido() {
           </div>
         )}
       </section>
+
+      <Suspense fallback={<div className="mt-14 h-40 animate-pulse rounded-2xl bg-surface" />}>
+        <Escuchas />
+      </Suspense>
 
       <Suspense fallback={<div className="mt-14 h-72 animate-pulse rounded-2xl bg-surface" />}>
         <Estadisticas />

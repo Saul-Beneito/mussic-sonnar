@@ -389,7 +389,7 @@ Migración `playlists_y_aprendizaje`: tablas `playlists` y `playlist_items`, aju
 
 **Ya no queda nada DEMO.** El interruptor "Mostrar mi perfil a mis amigos" se ha quitado: en la web no hay amigos.
 
-**Comprobado:** 145 pruebas unitarias y 13 e2e del backend, 22 del frontend, y las pantallas en el navegador con las APIs reales (2026-11-24): playlists nuevas en 2 a 8 s (hasta 15 s si hay que calcular perfiles de sonido), aprendizaje con 10 opiniones y apagado en Ajustes.
+**Comprobado:** 147 pruebas unitarias y 14 e2e del backend, 23 del frontend, y las pantallas en el navegador con las APIs reales (2026-11-24): playlists nuevas en 2 a 8 s (hasta 15 s si hay que calcular perfiles de sonido), aprendizaje con 10 opiniones y apagado en Ajustes.
 
 ## Idiomas
 
@@ -421,6 +421,16 @@ Descubrir no espera a tenerlo todo (2026-11-24). Al guardar el test (`POST /me/i
 - **Listas:** `frontend/src/lib/genres.ts` (nombre y familia) y `backend/src/genres/genre-tags.ts` (etiquetas y otras formas de escribirlas: "rap francais" → Rap francés). Una prueba comprueba que son iguales.
 - **Lugares y lenguas no son géneros:** galiza, català, basque, brasil… ya no salen como género.
 - **Test:** a la vista están los 82 de siempre; los 211 añadidos (`searchOnly`) solo salen al buscarlos.
+
+## Escuchas (2026-11-25)
+
+Al importar se puede guardar cuántas veces se ha escuchado cada canción. Es opcional: una casilla, sin marcar de entrada, en "Elige qué añadir".
+- **Qué se guarda:** canción, artista y número de veces (tabla `listens`, migración `escuchas`), de las 2.000 canciones más oídas por sitio. Sin fechas ni horas. El archivo sigue sin subirse: el navegador manda solo eso, en tandas de 500 canciones u 80 KB.
+- **Qué cuenta:** solo reproducciones (Spotify, Apple y YouTube Music, o la columna de reproducciones de un CSV). Estar en la biblioteca o en una playlist da puntos, pero no es una escucha. De Last.fm, hasta 2.000 canciones del periodo elegido (4 peticiones).
+- **No se suma dos veces:** al volver a importar del mismo sitio se queda el número mayor. Spotify, Apple, YouTube y listas se suman entre sí; Last.fm no, porque suele apuntar lo mismo: se queda el mayor.
+- **Verlo y borrarlo:** "Lo que más has escuchado" en Mi Música (solo el propio usuario), con botón para borrarlo todo. "Quitar" en Importar borra los gustos y las escuchas de ese sitio. Al borrar la cuenta se borran; al entrar desde invitado pasan a la cuenta.
+- **API:** `GET/POST/DELETE /me/listens`, `POST /me/listens/lastfm`.
+- **Todavía no** cambia las recomendaciones. **Sin comprobar:** Last.fm real (el 25/11 no había conexión) y copias de datos reales.
 
 ## Servicios y credenciales
 

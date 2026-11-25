@@ -55,10 +55,10 @@ const isSpotify = (k: FileKind) => k.startsWith("spotify");
 function addSpotify(t: Tally, kind: FileKind, json: unknown) {
   if (kind === "spotify-extended") {
     for (const p of arr(json)) {
-      if (Number(p.ms_played) >= MIN_PLAY_MS) t.add(str(p.master_metadata_album_artist_name), str(p.master_metadata_track_name) || null, 1);
+      if (Number(p.ms_played) >= MIN_PLAY_MS) t.add(str(p.master_metadata_album_artist_name), str(p.master_metadata_track_name) || null, 1, 1);
     }
   } else if (kind === "spotify-history") {
-    for (const p of arr(json)) if (Number(p.msPlayed) >= MIN_PLAY_MS) t.add(str(p.artistName), str(p.trackName) || null, 1);
+    for (const p of arr(json)) if (Number(p.msPlayed) >= MIN_PLAY_MS) t.add(str(p.artistName), str(p.trackName) || null, 1, 1);
   } else if (kind === "spotify-library") {
     const lib = (json ?? {}) as Json;
     for (const s of arr(lib.tracks)) t.add(str(s.artist), str(s.track) || null, SAVED_TRACK);
@@ -76,9 +76,9 @@ function addSpotify(t: Tally, kind: FileKind, json: unknown) {
 // ---- Apple Music: copia de datos ----
 
 // "Artista - Canción", con la columna del artista aparte si existe
-function addDescribed(t: Tally, text: string, weight: number) {
+function addDescribed(t: Tally, text: string, weight: number, plays = 0) {
   const parts = splitArtistTrack(text);
-  if (parts) t.add(parts[0], parts[1], weight);
+  if (parts) t.add(parts[0], parts[1], weight, plays);
 }
 
 function addAppleCsv(t: Tally, text: string): boolean {
@@ -105,8 +105,8 @@ function addAppleCsv(t: Tally, text: string): boolean {
     }
     if (ms >= 0 && Number(r[ms]) < MIN_PLAY_MS) return;
     const n = count >= 0 ? Math.max(1, Number(r[count]) || 1) : 1;
-    if (description >= 0) addDescribed(t, r[description] ?? "", n);
-    else t.add((r[artist] ?? "").trim(), (r[song] ?? "").trim() || null, n);
+    if (description >= 0) addDescribed(t, r[description] ?? "", n, n);
+    else t.add((r[artist] ?? "").trim(), (r[song] ?? "").trim() || null, n, n);
   });
   return true;
 }
@@ -116,7 +116,7 @@ function addAppleLibrary(t: Tally, json: unknown, hasHistory: boolean) {
   for (const s of arr(json)) {
     const plays = Number(s["Track Play Count"] ?? s["Play Count"]) || 0;
     const loved = /love|like|favou?rite/i.test(str(s["Track Like Rating"])) && !/dislike/i.test(str(s["Track Like Rating"]));
-    t.add(str(s["Artist"]) || str(s["Album Artist"]), str(s["Title"]) || str(s["Name"]) || null, IN_LIBRARY + (hasHistory ? 0 : plays) + (loved ? SAVED_TRACK : 0));
+    t.add(str(s["Artist"]) || str(s["Album Artist"]), str(s["Title"]) || str(s["Name"]) || null, IN_LIBRARY + (hasHistory ? 0 : plays) + (loved ? SAVED_TRACK : 0), hasHistory ? 0 : plays);
   }
 }
 
@@ -132,7 +132,7 @@ export const decodeEntities = (s: string) =>
 
 export const isAppleXml = (text: string) => text.slice(0, 5000).includes("<plist") && text.includes("<key>Track ID</key>");
 
-function addAppleXml(t: Tally, text: string) {
+function addAppleXml(t: Tally, text: string, hasHistory: boolean) {
   // Cada canción es un <dict> que empieza por su Track ID y, dentro de las playlists, solo lleva eso
   for (const block of text.split("<dict>")) {
     if (!block.trimStart().startsWith("<key>Track ID</key>")) continue;
@@ -145,8 +145,9 @@ function addAppleXml(t: Tally, text: string) {
     const has = (key: string) => block.includes(`<key>${key}</key><true/>`);
     if (["Podcast", "Movie", "TV Show", "Has Video", "Audiobook"].some(has) && !has("Music Video")) continue;
     if (/stream|podcast|audiobook/i.test(value("Kind") + value("Genre"))) continue;
-    const weight = IN_LIBRARY + (Number(value("Play Count")) || 0) + (has("Loved") || has("Favorited") ? SAVED_TRACK : 0);
-    t.add(value("Artist") || value("Album Artist"), value("Name") || null, weight);
+    const plays = Number(value("Play Count")) || 0;
+    const weight = IN_LIBRARY + plays + (has("Loved") || has("Favorited") ? SAVED_TRACK : 0);
+    t.add(value("Artist") || value("Album Artist"), value("Name") || null, weight, hasHistory ? 0 : plays);
   }
 }
 
@@ -167,11 +168,11 @@ export function addYoutubePlay(t: Tally, header: string, rawTitle: string, chann
   if (!topic && plainText(header) !== "youtube music") return;
   const artist = channel.replace(TOPIC, "").replace(/\s*vevo$/i, "").trim();
   const title = cleanVideoTitle(rawTitle.replace(WATCHED, "")) || rawTitle;
-  if (topic) return t.add(artist, title, 1);
+  if (topic) return t.add(artist, title, 1, 1);
   // Un videoclip: "Nirvana - Lithium (Official Video)" en el canal de Nirvana o de su discográfica
   const parts = splitArtistTrack(title);
-  if (parts) t.add(parts[0], parts[1], 1);
-  else t.add(artist, title, 1);
+  if (parts) t.add(parts[0], parts[1], 1, 1);
+  else t.add(artist, title, 1, 1);
 }
 
 const isYoutubeActivity = (json: unknown) => arr(json).slice(0, 50).some((x) => "header" in x && "title" in x && ("titleUrl" in x || "products" in x));
@@ -222,7 +223,8 @@ function addPlaylist(t: Tally, text: string): boolean {
     }
     // "Artista A, Artista B" o "Artista A;Artista B": cuenta el principal ("Tyler, The Creator" es uno solo)
     const name = (r[artist] ?? "").split(/;|,(?!\s*the\b)/i)[0].trim();
-    t.add(name, track >= 0 ? (r[track] ?? "").trim() || null : null, 1 + (plays >= 0 ? Number(r[plays]) || 0 : 0));
+    const n = plays >= 0 ? Math.max(0, Math.floor(Number(r[plays]) || 0)) : 0;
+    t.add(name, track >= 0 ? (r[track] ?? "").trim() || null : null, 1 + n, n);
   });
   return true;
 }
@@ -276,7 +278,7 @@ export function readMusicFiles(files: MusicFile[]): { tally: Tally; service: Ser
       addYoutubeHtml(t, f.text);
       note("YOUTUBE");
     } else if (isAppleXml(f.text)) {
-      addAppleXml(t, f.text);
+      addAppleXml(t, f.text, appleHistory);
       note("APPLE");
     } else if (/\.(csv|txt|tsv)$/i.test(f.path)) {
       if (kind !== "youtube-library" && addAppleCsv(t, f.text)) note("APPLE");

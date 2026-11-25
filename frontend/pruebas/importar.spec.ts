@@ -1,6 +1,6 @@
 // Pruebas de los lectores de archivos de música: npm test (usa el Vitest del backend)
 import { deflateRawSync } from 'node:zlib';
-import { parseLines, readImportFiles } from '../src/lib/importar';
+import { listenBatches, parseLines, readImportFiles } from '../src/lib/importar';
 import { cleanVideoTitle, fileKind } from '../src/lib/importar-servicios';
 
 type E = [string, string | Buffer, boolean?];
@@ -26,6 +26,7 @@ function zip(entries: E[]) {
 const f = (data: string | Buffer, name: string) => new File([data as any], name);
 const A = (r: any) => r.artists.map((a: any) => `${a.name}:${a.count}`);
 const T = (r: any) => r.tracks.map((a: any) => `${a.artistName}/${a.name}:${a.count}`);
+const L = (r: any) => r.listens.map((a: any) => `${a.artistName}/${a.name}:${a.plays}`);
 const play = (a: string, t: string, ms = 60000) => ({ endTime: 'x', artistName: a, trackName: t, msPlayed: ms });
 
 describe('Spotify', () => {
@@ -40,6 +41,8 @@ describe('Spotify', () => {
     const r = await readImportFiles([f(basic, 'my_spotify_data.zip')]);
     expect(r.service).toBe('SPOTIFY');
     expect(A(r)).toEqual(['Slowdive:23', 'Nirvana:10', 'Extremoduro:5']);
+    // Escuchas: ni lo guardado, ni las playlists, ni lo que se saltó
+    expect(L(r)).toEqual(['Extremoduro/So payaso:5']);
   });
   it('historial completo no cuenta dos veces', async () => {
     const ext = [{ ms_played: 200000, master_metadata_track_name: 'Salir', master_metadata_album_artist_name: 'Extremoduro' }, { ms_played: 200000, master_metadata_track_name: null }];
@@ -67,10 +70,13 @@ describe('Apple Music', () => {
     expect(A(r)).toEqual(['Nirvana:15', 'Slowdive:10', 'Earth, Wind & Fire:1']);
     expect(T(r)).toContain('Earth, Wind & Fire/September - Live:1');
     expect(A(r).join()).not.toMatch(/Coldplay|Marea|X:/);
+    expect(L(r)).toEqual(['Nirvana/Come As You Are:2', 'Earth, Wind & Fire/September - Live:1']);
   });
   it('solo la actividad o solo la biblioteca', async () => {
     expect(A(await readImportFiles([f(activity, 'Apple Music Play Activity.csv')]))).toEqual(['Nirvana:1']);
-    expect(A(await readImportFiles([f(lib, 'Apple Music Library Tracks.json')]))).toEqual(['Nirvana:20']);
+    const onlyLib = await readImportFiles([f(lib, 'Apple Music Library Tracks.json')]);
+    expect(A(onlyLib)).toEqual(['Nirvana:20']);
+    expect(L(onlyLib)).toEqual(['Nirvana/Lithium:7']);
     expect(A(await readImportFiles([f('Track Name,Last Played Date,Is User Initiated\n"Nirvana - Polly",1,true\n', 'Apple Music - Track Play History.csv')]))).toEqual(['Nirvana:1']);
   });
   it('biblioteca .xml', async () => {
@@ -80,10 +86,13 @@ describe('Apple Music', () => {
     expect(r.service).toBe('APPLE');
     expect(A(r)).toEqual(['Simon & Garfunkel:100', 'Slowdive:13']);
     expect(T(r)[0]).toBe('Simon & Garfunkel/Rock & Roll:100');
+    expect(L(r)).toEqual(['Simon & Garfunkel/Rock & Roll:97']);
   });
   it('playlist .txt en UTF-16', async () => {
     const txt = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Nombre\tArtista\tÁlbum\tReproducciones\rVolando voy\tCamarón de la Isla\tX\t4\r', 'utf16le')]);
-    expect(T(await readImportFiles([f(txt, 'Lista.txt')]))).toEqual(['Camarón de la Isla/Volando voy:5']);
+    const r = await readImportFiles([f(txt, 'Lista.txt')]);
+    expect(T(r)).toEqual(['Camarón de la Isla/Volando voy:5']);
+    expect(L(r)).toEqual(['Camarón de la Isla/Volando voy:4']);
   });
 });
 
@@ -107,6 +116,7 @@ describe('YouTube Music', () => {
     expect(r.service).toBe('YOUTUBE');
     expect(A(r)).toEqual(['Camarón de la Isla:10', 'Nirvana:2', 'Slowdive:1', 'Estopa:1', 'ROSALÍA:1']);
     expect(T(r)).toEqual(expect.arrayContaining(['Nirvana/Lithium:2', 'Estopa/Vino Tinto:1', 'ROSALÍA/Bizcochito:1']));
+    expect(L(r)).toEqual(['Nirvana/Lithium:2', 'Slowdive/Alison:1', 'Estopa/Vino Tinto:1', 'ROSALÍA/Bizcochito:1']);
   });
   it('inglés, y html', async () => {
     const r = await readImportFiles([f(zip([['Takeout/YouTube and YouTube Music/music (library and uploads)/music library songs.csv', 'Video ID,Song Title,Album Title,Artist Name 1,Artist Name 2\n1,Alison,Souvlaki,Slowdive,\n']]), 't.zip')]);
@@ -129,6 +139,7 @@ describe('listas y errores', () => {
     const r = await readImportFiles([f('\uFEFF"Track URI","Track Name","Album Name","Artist Name(s)"\r\n"u","Lithium, ""live""","A","Nirvana, Otro"\r\n"u","Earfquake","A","Tyler, The Creator"\r\n', 'lista.csv')]);
     expect(r.service).toBe('LIST');
     expect(T(r)).toEqual(['Nirvana/Lithium, "live":1', 'Tyler, The Creator/Earfquake:1']);
+    expect(L(r)).toEqual([]);
     expect(T(await readImportFiles([f('Artista;Canción\nMarea;Saltos\n', 'l.csv')]))).toEqual(['Marea/Saltos:1']);
     // TuneMyMusic
     expect(T(await readImportFiles([f('Track name,Artist name,Album,Playlist name,Type,ISRC\nAlison,Slowdive,S,P,Playlist,X\n', 'My Spotify Library.csv')]))).toEqual(['Slowdive/Alison:1']);
@@ -147,6 +158,14 @@ describe('listas y errores', () => {
     for (const p of ['Takeout/YouTube y YouTube Music/historial/historial de búsquedas.json', 'Takeout/YouTube and YouTube Music/history/search-history.html', 'x/Payments.json', 'x/SearchQueries.json', 'x/Identity.json', 'x/Apple ID account and device information.csv', 'Takeout/YouTube y YouTube Music/suscripciones/suscripciones.csv', 'Takeout/Mi actividad/Chrome/MiActividad.json'])
       expect(fileKind(p), p).toBeNull();
   });
+  it('escuchas en tandas que caben en una petición', () => {
+    const l = (n: number, name = 'x') => Array.from({ length: n }, () => ({ name, artistName: 'a', plays: 1 }));
+    expect(listenBatches([])).toEqual([]);
+    expect(listenBatches(l(1200)).map((b) => b.length)).toEqual([500, 500, 200]);
+    const long = listenBatches(l(500, '東'.repeat(200)));
+    expect(long.flat()).toHaveLength(500);
+    expect(Math.max(...long.map((b) => Buffer.byteLength(JSON.stringify({ source: 'SPOTIFY', items: b }))))).toBeLessThan(100_000);
+  });
   it('lista pegada', () => {
     expect(parseLines('1. Nirvana\n- Marea\n\n nirvana \n99 Posse')).toEqual(['Nirvana', 'Marea', '99 Posse']);
   });
@@ -154,5 +173,6 @@ describe('listas y errores', () => {
     const big = 'Album Name,Song Name,Container Artist Name,Play Duration Milliseconds' + ',x'.repeat(60) + '\n' + Array.from({ length: 100000 }, (_, i) => `A,Canción ${i % 3000},Artista ${i % 500},60000${',v'.repeat(60)}`).join('\n');
     const r = await readImportFiles([f(zip([['Apple Music Play Activity.csv', big]]), 'b.zip')]);
     expect(r.artists).toHaveLength(25);
+    expect(r.listens).toHaveLength(2000);
   }, 60000);
 });

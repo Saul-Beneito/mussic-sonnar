@@ -20,9 +20,12 @@ import { InsightsService } from '../insights/insights.service.js';
 import { ImportsService } from '../imports/imports.service.js';
 import { LANGUAGES } from '../language/detect.js';
 import { LastfmService } from '../lastfm/lastfm.service.js';
+import { ListensService } from '../listens/listens.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RecommendationsService } from '../recommendations/recommendations.service.js';
 import { Throttle } from '@nestjs/throttler';
+import { itemKey } from './item-key.js';
+import { LastfmSchema } from './lastfm-schema.js';
 
 // Gustos de referencia y favoritos del usuario con sesión iniciada.
 
@@ -55,13 +58,6 @@ const ImportSchema = z.object({
   source: z.enum(['MANUAL', 'LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']).default('MANUAL'),
 });
 
-const LastfmSchema = z.object({
-  user: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z][A-Za-z0-9_-]{1,14}$/, 'Ese nombre de usuario no es válido. Escribe solo el nombre, sin espacios ni enlaces.'),
-  period: z.enum(['overall', '12month', '6month', '1month']).default('overall'),
-});
 const ResolveSchema = z.object({
   lines: z.array(z.string().trim().min(1).max(300)).min(1, 'Escribe al menos un artista o una canción').max(60, 'Como mucho 60 líneas cada vez'),
 });
@@ -73,12 +69,6 @@ const SourceQuery = z.object({ source: z.enum(['LASTFM', 'SPOTIFY', 'APPLE', 'YO
 
 const MAX_TASTES = 300;
 const MAX_FAVORITES = 2000;
-
-// Clave para no guardar dos veces lo mismo (sin distinguir mayúsculas ni espacios)
-export function itemKey(name: string, artistName?: string | null): string {
-  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
-  return artistName ? `${norm(artistName)}::${norm(name)}` : norm(name);
-}
 
 const fields = { id: true, kind: true, name: true, artistName: true, createdAt: true } as const;
 const tasteFields = { ...fields, source: true } as const;
@@ -92,6 +82,7 @@ export class MeController {
     private readonly imports: ImportsService,
     private readonly insights: InsightsService,
     private readonly lastfm: LastfmService,
+    private readonly listens: ListensService,
   ) {}
 
   // Se guarda a nombre del artista principal: "Kase.O, Rozalén" → Kase.O
@@ -171,10 +162,11 @@ export class MeController {
     return { item };
   }
 
-  // Quita de una vez todo lo importado de un sitio
+  // Quita de una vez todo lo importado de un sitio, también las escuchas
   @Delete('tastes')
   async removeImported(@CurrentUser() user: PublicUser, @Query({ schema: SourceQuery }) query: z.infer<typeof SourceQuery>) {
     const { count } = await this.prisma.taste.deleteMany({ where: { userId: user.id, source: query.source } });
+    await this.listens.remove(user.id, query.source);
     return { removed: count };
   }
 

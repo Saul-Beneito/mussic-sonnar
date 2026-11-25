@@ -5,18 +5,17 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ButtonLink, inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
-import { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, parseLines, readImportFiles, type ImportItem, type Service } from "@/lib/importar";
-import { itemKey, type Taste, type TasteSource } from "@/lib/types";
+import { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, MAX_LISTENS, listenBatches, parseLines, readImportFiles, type ImportItem, type Listen, type Service } from "@/lib/importar";
+import { SOURCE_LABEL, itemKey, type ImportSource, type ListenSummary, type Taste } from "@/lib/types";
 
 type Method = "FILE" | "LASTFM" | "LIST";
-type Source = Exclude<TasteSource, "MANUAL">;
+type Source = ImportSource;
 
 const METHODS: { id: Method; title: string; text: string }[] = [
   { id: "FILE", title: "Archivo de mi música", text: "Tu copia de datos de Spotify, Apple Music o YouTube Music. Gratis y sin contraseñas." },
   { id: "LASTFM", title: "Cuenta de Last.fm", text: "Solo con tu nombre de usuario. Lo más rápido si ya la tienes." },
   { id: "LIST", title: "Pegar una lista", text: "Escribe o pega artistas y canciones, o sube una playlist." },
 ];
-const sourceLabel: Record<Source, string> = { SPOTIFY: "Spotify", APPLE: "Apple Music", YOUTUBE: "YouTube Music", LASTFM: "Last.fm", LIST: "Lista" };
 const PERIODS = [
   { id: "overall", label: "Desde siempre" },
   { id: "12month", label: "Último año" },
@@ -35,16 +34,21 @@ interface Found {
   missing: string[];
   // Cómo se lee el número de cada elemento
   unit: string;
+  // Escuchas que se pueden guardar: leídas del archivo, o en la cuenta de la que se buscaron
+  listens: Listen[];
+  account?: { user: string; period: string };
 }
 
-export function Importar({ tastes }: { tastes: Taste[] }) {
+export function Importar({ tastes, listens }: { tastes: Taste[]; listens: ListenSummary["sources"] }) {
   const router = useRouter();
   const [method, setMethod] = useState<Method>("FILE");
   const [found, setFound] = useState<Found | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ added: number; already: number } | null>(null);
+  const [done, setDone] = useState<{ added: number; already: number; listens: number; listensError: string | null } | null>(null);
+  // Guardar las escuchas solo si lo pide
+  const [keep, setKeep] = useState(false);
   const top = useRef<HTMLDivElement>(null);
 
   const saved = new Set(tastes.map((t) => `${t.kind}|${itemKey(t.name, t.artistName)}`));
@@ -74,6 +78,7 @@ export function Importar({ tastes }: { tastes: Taste[] }) {
         .slice(0, f.source === "LIST" ? MAX_LINES : max)
         .map(keyOf);
     setFound(f);
+    setKeep(false);
     setSelected(new Set([...pick("ARTIST", DEFAULT_ARTISTS), ...pick("TRACK", DEFAULT_TRACKS)].slice(0, MAX_LINES)));
     toTop();
   }
@@ -82,29 +87,49 @@ export function Importar({ tastes }: { tastes: Taste[] }) {
   const fromFiles = (files: File[]) =>
     run(async () => {
       const r = await readImportFiles(files);
-      review({ source: r.service, items: [...r.artists, ...r.tracks], missing: [], unit: r.service === "LIST" ? "canciones" : "puntos" });
+      review({ source: r.service, items: [...r.artists, ...r.tracks], missing: [], unit: r.service === "LIST" ? "canciones" : "puntos", listens: r.listens });
     });
 
   const fromLastfm = (user: string, period: string) =>
     run(async () => {
       const r = await api<{ found: ImportItem[] }>("/me/import/lastfm", { body: { user, period } });
-      review({ source: "LASTFM", items: r.found, missing: [], unit: "escuchas" });
+      review({ source: "LASTFM", items: r.found, missing: [], unit: "escuchas", listens: [], account: { user, period } });
     });
 
   const fromLines = (lines: string[]) =>
     run(async () => {
       const r = await api<{ found: ImportItem[]; missing: string[] }>("/me/import/resolve", { body: { lines } });
       if (r.found.length === 0) throw new Error("No hemos reconocido nada de esa lista. Revisa cómo están escritos los nombres.");
-      review({ source: "LIST", items: r.found, missing: r.missing, unit: "" });
+      review({ source: "LIST", items: r.found, missing: r.missing, unit: "", listens: [] });
     });
+
+  async function saveListens(f: Found): Promise<number> {
+    if (f.account) return (await api<{ saved: number }>("/me/listens/lastfm", { body: f.account })).saved;
+    let saved = 0;
+    for (const items of listenBatches(f.listens)) saved += (await api<{ saved: number }>("/me/listens", { body: { source: f.source, items } })).saved;
+    return saved;
+  }
 
   const save = () =>
     run(async () => {
-      const chosen = found!.items.filter((i) => selected.has(keyOf(i)));
-      const { imported } = await api<{ imported: number }>("/me/import", {
-        body: { tastes: chosen.map(({ kind, name, artistName }) => ({ kind, name, artistName })), source: found!.source },
-      });
-      setDone({ added: imported, already: chosen.length - imported });
+      const f = found!;
+      const chosen = f.items.filter((i) => selected.has(keyOf(i)));
+      const { imported } = chosen.length
+        ? await api<{ imported: number }>("/me/import", {
+            body: { tastes: chosen.map(({ kind, name, artistName }) => ({ kind, name, artistName })), source: f.source },
+          })
+        : { imported: 0 };
+      // Los gustos ya están guardados: si fallan las escuchas, se dice sin perderlos
+      let heard = 0;
+      let listensError: string | null = null;
+      if (keep) {
+        try {
+          heard = await saveListens(f);
+        } catch (err) {
+          listensError = (err as Error).message;
+        }
+      }
+      setDone({ added: imported, already: chosen.length - imported, listens: heard, listensError });
       setFound(null);
       router.refresh();
       toTop();
@@ -115,9 +140,15 @@ export function Importar({ tastes }: { tastes: Taste[] }) {
       {done && (
         <div role="status" className="mb-8 rounded-2xl border border-accent/40 bg-accent/[0.07] p-5 sm:p-6">
           <p className="text-lg font-medium">
-            {done.added === 0 ? "No había nada nuevo: ya lo tenías todo." : `Hemos añadido ${done.added} ${done.added === 1 ? "gusto" : "gustos"} a tu perfil.`}
+            {done.added === 0 && done.listens > 0 ? "Hemos guardado tus escuchas." : done.added === 0 ? "No había nada nuevo: ya lo tenías todo." : `Hemos añadido ${done.added} ${done.added === 1 ? "gusto" : "gustos"} a tu perfil.`}
           </p>
           {done.added > 0 && done.already > 0 && <p className="mt-1 text-sm text-muted">{done.already === 1 ? "Otro ya lo tenías." : `Otros ${done.already} ya los tenías.`}</p>}
+          {done.listens > 0 && <p className="mt-1 text-sm text-muted">{`Escuchas guardadas de ${done.listens === 1 ? "1 canción" : `${done.listens.toLocaleString("es")} canciones`}. Las tienes en Mi Música.`}</p>}
+          {done.listensError && (
+            <p role="alert" className="mt-1 text-sm text-red-300">
+              Las escuchas no se han podido guardar del todo: {done.listensError} Puedes repetir la importación; no se sumarán dos veces.
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap gap-3">
             <ButtonLink href="/descubrir">Ver recomendaciones</ButtonLink>
             <ButtonLink href="/mi-musica" variant="ghost">
@@ -133,6 +164,8 @@ export function Importar({ tastes }: { tastes: Taste[] }) {
           saved={saved}
           selected={selected}
           setSelected={setSelected}
+          keep={keep}
+          setKeep={setKeep}
           busy={busy}
           error={error}
           onSave={save}
@@ -175,7 +208,7 @@ export function Importar({ tastes }: { tastes: Taste[] }) {
               </p>
             )}
           </div>
-          <Importado tastes={tastes} />
+          <Importado tastes={tastes} listens={listens} />
         </>
       )}
     </div>
@@ -193,9 +226,9 @@ function SoloMusica() {
       <div className="text-sm">
         <p className="font-medium">Solo tus gustos musicales, nada de tus datos privados</p>
         <p className="mt-1 text-foreground/85">
-          De lo que importes solo guardamos los artistas y canciones que tú elijas y de qué servicio vienen. De esos servicios no usamos ni guardamos tu correo, contraseñas, pagos, dirección, ubicación, búsquedas ni mensajes.
+          De lo que importes solo guardamos los artistas y canciones que tú elijas, de qué servicio vienen y, solo si lo marcas, cuántas veces has escuchado cada canción. De esos servicios no usamos ni guardamos tu correo, contraseñas, pagos, dirección, ubicación, búsquedas ni mensajes.
         </p>
-        <p className="mt-1 text-muted">Si subes un archivo, no sale de tu dispositivo. Y puedes quitar lo importado cuando quieras.</p>
+        <p className="mt-1 text-muted">El archivo no sale de tu dispositivo. Y puedes quitar lo importado cuando quieras.</p>
       </div>
     </aside>
   );
@@ -398,6 +431,8 @@ function Revisar({
   saved,
   selected,
   setSelected,
+  keep,
+  setKeep,
   busy,
   error,
   onSave,
@@ -407,6 +442,8 @@ function Revisar({
   saved: Set<string>;
   selected: Set<string>;
   setSelected: (s: Set<string>) => void;
+  keep: boolean;
+  setKeep: (on: boolean) => void;
   busy: boolean;
   error: string | null;
   onSave: () => void;
@@ -429,7 +466,7 @@ function Revisar({
 
   return (
     <section>
-      <p className="text-xs tracking-[0.14em] text-accent-soft uppercase">{sourceLabel[found.source]}</p>
+      <p className="text-xs tracking-[0.14em] text-accent-soft uppercase">{SOURCE_LABEL[found.source]}</p>
       <h2 className="mt-1 text-2xl font-semibold tracking-tight">Elige qué añadir</h2>
       <p className="mt-2 text-sm text-muted">{found.unit ? "Están ordenados de más a menos. " : ""}Marca los que quieras usar para tus recomendaciones.</p>
 
@@ -479,9 +516,24 @@ function Revisar({
 
       {found.unit === "puntos" && <p className="mt-6 text-xs text-muted">Los puntos suman tus escuchas (1 cada una), lo que tienes en la biblioteca o en playlists (3) y lo que has guardado o marcado como favorito (10).</p>}
 
+      {(found.account || found.listens.length > 0) && (
+        <label className="mt-8 flex cursor-pointer gap-3 rounded-2xl border border-line bg-surface p-5 text-sm hover:border-accent/60">
+          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+          <span>
+            <span className="font-medium">Guardar también cuántas veces he escuchado cada canción</span>
+            <span className="mt-1 block text-muted">
+              {found.account
+                ? `Opcional. De hasta ${MAX_LISTENS.toLocaleString("es")} canciones: las que más has oído en el periodo elegido.`
+                : `Opcional. ${found.listens.length === 1 ? "1 canción" : `${found.listens.length.toLocaleString("es")} canciones`}${found.listens.length === MAX_LISTENS ? ", las que más has oído" : ""}.`}{" "}
+              Solo guardamos la canción, el artista y el número de veces. Lo ves únicamente tú, en Mi Música, y puedes borrarlo cuando quieras.
+            </span>
+          </span>
+        </label>
+      )}
+
       <div className="sticky bottom-16 z-10 mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-background/95 p-4 backdrop-blur md:bottom-4">
-        <button type="button" disabled={busy || selected.size === 0 || selected.size > MAX_LINES} onClick={onSave} className={primary}>
-          {busy ? "Guardando…" : `Añadir ${selected.size} a mis gustos`}
+        <button type="button" disabled={busy || (selected.size === 0 && !keep) || selected.size > MAX_LINES} onClick={onSave} className={primary}>
+          {busy ? "Guardando…" : selected.size === 0 && keep ? "Guardar mis escuchas" : `Añadir ${selected.size} a mis gustos`}
         </button>
         <button type="button" disabled={busy} onClick={onBack} className={ghost}>
           Volver
@@ -497,12 +549,14 @@ function Revisar({
 }
 
 // Lo ya importado, con un botón para quitarlo de una vez
-function Importado({ tastes }: { tastes: Taste[] }) {
+function Importado({ tastes, listens }: { tastes: Taste[]; listens: ListenSummary["sources"] }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState<Source | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const counts = (Object.keys(sourceLabel) as Source[]).map((id) => ({ id, n: tastes.filter((t) => t.source === id).length })).filter((c) => c.n > 0);
+  const counts = (Object.keys(SOURCE_LABEL) as Source[])
+    .map((id) => ({ id, n: tastes.filter((t) => t.source === id).length, songs: listens.find((l) => l.source === id)?.songs ?? 0 }))
+    .filter((c) => c.n > 0 || c.songs > 0);
   if (counts.length === 0) return null;
 
   async function remove(source: Source) {
@@ -526,7 +580,9 @@ function Importado({ tastes }: { tastes: Taste[] }) {
         {counts.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
             <span>
-              {sourceLabel[c.id]} <span className="text-muted">· {c.n === 1 ? "1 gusto" : `${c.n} gustos`}</span>
+              {SOURCE_LABEL[c.id]} <span className="text-muted">
+                · {[c.n > 0 && (c.n === 1 ? "1 gusto" : `${c.n} gustos`), c.songs > 0 && `escuchas de ${c.songs === 1 ? "1 canción" : `${c.songs.toLocaleString("es")} canciones`}`].filter(Boolean).join(" · ")}
+              </span>
             </span>
             {confirm === c.id ? (
               <span className="flex items-center gap-2">
@@ -551,7 +607,7 @@ function Importado({ tastes }: { tastes: Taste[] }) {
         </p>
       )}
       <p className="mt-2 text-xs text-muted">
-        Para quitar solo algunos, ve a{" "}
+        «Quitar» borra los gustos y las escuchas de ese sitio. Para quitar solo algunos gustos, o solo las escuchas, ve a{" "}
         <Link href="/mi-musica" className="text-accent-soft hover:underline">
           Mi Música
         </Link>

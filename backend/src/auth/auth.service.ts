@@ -164,6 +164,11 @@ export class AuthService {
         data: shown.map((s) => ({ ...s, userId })),
         skipDuplicates: true,
       }),
+      // Escuchas guardadas al importar: si las dos tienen la misma, el número mayor
+      this.prisma.$executeRaw`
+        INSERT INTO "listens" ("user_id", "source", "key", "name", "artist_name", "plays", "updated_at")
+        SELECT ${userId}::uuid, "source", "key", "name", "artist_name", "plays", "updated_at" FROM "listens" WHERE "user_id" = ${guestId}::uuid
+        ON CONFLICT ("user_id", "source", "key") DO UPDATE SET "plays" = GREATEST("listens"."plays", EXCLUDED."plays")`,
       // Las playlists pasan enteras a la cuenta
       this.prisma.playlist.updateMany({ where: { userId: guestId }, data: { userId } }),
       ...(guest.languages.length > 0 && target.languages.length === 0

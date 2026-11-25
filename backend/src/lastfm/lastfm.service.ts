@@ -430,6 +430,23 @@ export class LastfmService implements OnModuleInit {
     };
   }
 
+  // Sus canciones más escuchadas, con el número de veces. Página a página y sin caché: son datos de una persona.
+  async userTracks(user: string, period: string, max: number): Promise<{ name: string; artistName: string; plays: number }[]> {
+    const out: { name: string; artistName: string; plays: number }[] = [];
+    const limit = 500;
+    for (let page = 1; out.length < max; page++) {
+      const data = await this.call('user.getTopTracks', { user, period, limit: String(limit), page: String(page) }, 0);
+      const rows = list<Json>(data.toptracks?.track);
+      out.push(
+        ...rows
+          .map((t) => ({ name: String(t.name ?? '').trim(), artistName: String(t.artist?.name ?? '').trim(), plays: Number(t.playcount) || 0 }))
+          .filter((t) => t.name && t.artistName && t.plays > 0),
+      );
+      if (rows.length < limit || page >= (Number(data.toptracks?.['@attr']?.totalPages) || 1)) break;
+    }
+    return out.slice(0, max);
+  }
+
   // El artista más escuchado con ese nombre, sin contar tildes ni mayúsculas ("rosalia" → ROSALÍA)
   async findArtist(name: string): Promise<{ name: string; listeners: number } | null> {
     const key = normalizeName(name);

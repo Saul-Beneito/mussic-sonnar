@@ -7,9 +7,17 @@ export interface ImportItem {
   count: number;
 }
 
+// Una canción y cuántas veces se ha escuchado
+export interface Listen {
+  name: string;
+  artistName: string;
+  plays: number;
+}
+
 export interface ImportResult {
   artists: ImportItem[];
   tracks: ImportItem[];
+  listens: Listen[];
 }
 
 export const MAX_ARTISTS = 25;
@@ -18,6 +26,9 @@ export const MAX_TRACKS = 25;
 export const DEFAULT_ARTISTS = 15;
 export const DEFAULT_TRACKS = 10;
 export const MAX_LINES = 60;
+// Escuchas que se pueden guardar: las de las canciones más oídas
+export const MAX_LISTENS = 2000;
+const MAX_NAME = 200;
 
 export const MIN_PLAY_MS = 30_000; // escuchas de menos de 30 s no cuentan
 export const SAVED_TRACK = 10; // una canción guardada o con me gusta cuenta como 10 escuchas
@@ -38,15 +49,23 @@ export function splitArtistTrack(text: string): [string, string] | null {
   return i > 0 ? [text.slice(0, i).trim(), text.slice(i + 3).trim()] : null;
 }
 
-// Suma escuchas por artista y canción (sin distinguir mayúsculas)
+// Suma puntos por artista y canción (sin distinguir mayúsculas) y, aparte, las escuchas de verdad: estar en la
+// biblioteca o en una playlist da puntos, pero no es haberla oído.
 export class Tally {
   private readonly artists = new Map<string, ImportItem>();
   private readonly tracks = new Map<string, ImportItem>();
+  private readonly listens = new Map<string, Listen>();
 
-  add(artist: string, track: string | null, weight: number) {
+  add(artist: string, track: string | null, weight: number, plays = 0) {
     if (!artist || /^(unknown artist|various artists|varios artistas|artista desconocido|release)$/i.test(artist)) return;
     this.bump(this.artists, artist.toLowerCase(), { kind: "ARTIST", name: artist, count: 0 }, weight);
-    if (track) this.bump(this.tracks, `${artist}::${track}`.toLowerCase(), { kind: "TRACK", name: track, artistName: artist, count: 0 }, weight);
+    if (!track) return;
+    const key = `${artist}::${track}`.toLowerCase();
+    this.bump(this.tracks, key, { kind: "TRACK", name: track, artistName: artist, count: 0 }, weight);
+    if (plays <= 0) return;
+    const heard = this.listens.get(key) ?? { name: track, artistName: artist, plays: 0 };
+    heard.plays += plays;
+    this.listens.set(key, heard);
   }
 
   private bump(map: Map<string, ImportItem>, key: string, item: ImportItem, weight: number) {
@@ -57,7 +76,12 @@ export class Tally {
 
   result(): ImportResult {
     const top = (m: Map<string, ImportItem>, n: number) => [...m.values()].sort((a, b) => b.count - a.count).slice(0, n);
-    return { artists: top(this.artists, MAX_ARTISTS), tracks: top(this.tracks, MAX_TRACKS) };
+    const listens = [...this.listens.values()].filter((l) => l.name.length <= MAX_NAME && l.artistName.length <= MAX_NAME);
+    return {
+      artists: top(this.artists, MAX_ARTISTS),
+      tracks: top(this.tracks, MAX_TRACKS),
+      listens: listens.sort((a, b) => b.plays - a.plays).slice(0, MAX_LISTENS),
+    };
   }
 }
 

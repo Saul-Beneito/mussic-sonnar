@@ -103,14 +103,14 @@ function Buscador({ kind, onPick, exclude }: { kind: "artists" | "tracks"; onPic
   return (
     <div className="relative max-w-xl">
       <label htmlFor={`buscar-${kind}`} className="sr-only">
-        {kind === "artists" ? "Buscar otro artista" : "Buscar una canción"}
+        {kind === "artists" ? "Buscar un artista" : "Buscar una canción"}
       </label>
       <input
         id={`buscar-${kind}`}
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder={kind === "artists" ? "¿Falta alguno? Búscalo…" : "Busca una canción o un artista…"}
+        placeholder={kind === "artists" ? "Busca un artista…" : "Busca una canción o un artista…"}
         className={inputClass}
         autoComplete="off"
       />
@@ -311,6 +311,10 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
                 Según los géneros que has elegido. Cada artista que marques trae otros parecidos, que van saliendo abajo. Elige al menos uno; con tres o más, mejor.
               </p>
 
+              <div className="mt-6">
+                <Buscador kind="artists" exclude={excludeArtists} onPick={(name) => update({ artists: a.artists.includes(name) ? a.artists : [...a.artists, name] })} />
+              </div>
+
               {a.artists.length > 0 && (
                 <div className="mt-6">
                   <h3 className="mb-2 text-xs tracking-[0.14em] text-muted uppercase">Tus artistas</h3>
@@ -337,9 +341,6 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
                   </div>
                 </div>
               ))}
-              <div className="mt-6">
-                <Buscador kind="artists" exclude={excludeArtists} onPick={(name) => update({ artists: a.artists.includes(name) ? a.artists : [...a.artists, name] })} />
-              </div>
             </>
           )}
 

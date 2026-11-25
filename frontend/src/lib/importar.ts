@@ -1,11 +1,11 @@
 // Importar gustos: lee en el propio navegador los archivos de Spotify, Apple Music y YouTube Music, las
-// playlists en CSV y las listas pegadas. De los archivos no se sube nada: solo los artistas y canciones
-// que el usuario elige después.
+// playlists en CSV y las listas pegadas. Los archivos no se suben: solo los artistas y canciones que el
+// usuario elige después y, si lo marca, cuántas veces ha escuchado cada canción.
 
-import { MAX_FILE, decodeText, listZip, type ImportResult } from "./importar-comun";
+import { MAX_FILE, decodeText, listZip, type ImportResult, type Listen } from "./importar-comun";
 import { fileKind, readMusicFiles, type MusicFile, type Service } from "./importar-servicios";
 
-export { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, type ImportItem, type ImportResult } from "./importar-comun";
+export { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, MAX_LISTENS, type ImportItem, type ImportResult, type Listen } from "./importar-comun";
 export type { Service } from "./importar-servicios";
 
 const MAX_NESTED = 3;
@@ -67,4 +67,21 @@ export function parseLines(text: string): string[] {
       seen.add(k);
       return true;
     });
+}
+
+// El servidor admite 100 KB y 500 canciones por petición
+export function listenBatches(listens: Listen[], maxItems = 500, maxBytes = 80_000): Listen[][] {
+  const bytes = new TextEncoder();
+  const out: Listen[][] = [];
+  let size = Infinity;
+  for (const l of listens) {
+    const n = bytes.encode(JSON.stringify(l)).length + 1;
+    if (size + n > maxBytes || out[out.length - 1].length >= maxItems) {
+      out.push([]);
+      size = 0;
+    }
+    out[out.length - 1].push(l);
+    size += n;
+  }
+  return out;
 }

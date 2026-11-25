@@ -15,6 +15,8 @@ import { MusicController } from './lastfm/music.controller.js';
 import { MailService } from './mail/mail.service.js';
 import { MeController } from './me/me.controller.js';
 import { InsightsService } from './insights/insights.service.js';
+import { ListensController } from './listens/listens.controller.js';
+import { ListensService } from './listens/listens.service.js';
 import { PlaylistsController } from './playlists/playlists.controller.js';
 import { PlaylistsService } from './playlists/playlists.service.js';
 import { LanguageService } from './language/language.service.js';
@@ -33,7 +35,7 @@ import { RecommendationsService } from './recommendations/recommendations.servic
     // Límite general por IP: 300 peticiones por minuto (las rutas de cuenta tienen uno más estricto)
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
   ],
-  controllers: [HealthController, AuthController, MusicController, PlaylistsController, MeController],
-  providers: [AuthService, SessionGuard, MailService, LastfmService, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, ImportsService, InsightsService, PlaylistsService, LanguageService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [HealthController, AuthController, MusicController, PlaylistsController, ListensController, MeController],
+  providers: [AuthService, SessionGuard, MailService, LastfmService, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, ImportsService, InsightsService, PlaylistsService, LanguageService, ListensService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

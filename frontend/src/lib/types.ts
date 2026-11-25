@@ -106,6 +106,8 @@ export interface SavedItem<K extends string = string> {
 }
 // Elegido a mano o importado
 export type TasteSource = "MANUAL" | "LASTFM" | "SPOTIFY" | "APPLE" | "YOUTUBE" | "LIST";
+export type ImportSource = Exclude<TasteSource, "MANUAL">;
+export const SOURCE_LABEL: Record<ImportSource, string> = { SPOTIFY: "Spotify", APPLE: "Apple Music", YOUTUBE: "YouTube Music", LASTFM: "Last.fm", LIST: "Lista" };
 export type Taste = SavedItem<TasteKind> & { source: TasteSource };
 export type Favorite = SavedItem<FavoriteKind>;
 
@@ -149,6 +151,15 @@ export interface PlaylistFull {
   id: string;
   name: string;
   items: PlaylistItem[];
+}
+
+// Escuchas que el usuario quiso guardar al importar
+export interface ListenSummary {
+  plays: number;
+  songs: number;
+  sources: { source: ImportSource; songs: number; plays: number; updatedAt: string }[];
+  tracks: { name: string; artistName: string; plays: number }[];
+  artists: { name: string; plays: number }[];
 }
 
 export type Criterion = "genero" | "musical" | "relacionados" | "descubrimiento";

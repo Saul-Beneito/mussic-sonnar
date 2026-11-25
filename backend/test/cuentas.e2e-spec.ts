@@ -3,6 +3,7 @@ import { BadRequestException, INestApplication, StandardSchemaValidationPipe } f
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { AuthService } from './../src/auth/auth.service.js';
 import { newToken, sha256 } from './../src/auth/crypto.js';
 import { LastfmService } from './../src/lastfm/lastfm.service.js';
 import { MailService } from './../src/mail/mail.service.js';
@@ -24,7 +25,7 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
       .useValue({ configured: false, sendPasswordReset: async () => undefined })
       // Sin llamadas a Last.fm
       .overrideProvider(LastfmService)
-      .useValue({ artistBrief: async () => Promise.reject(new Error('sin red en los tests')), solo: async (n: string) => (n === 'Kase.O, Rozalén' ? 'Kase.O' : n) })
+      .useValue({ userTracks: async () => [{ name: 'Lithium', artistName: 'Nirvana', plays: 30 }], artistBrief: async () => Promise.reject(new Error('sin red en los tests')), solo: async (n: string) => (n === 'Kase.O, Rozalén' ? 'Kase.O' : n) })
       // Perfiles de sonido de mentira
       .overrideProvider(SoundProvider)
       .useValue({ artistFeatures: async () => [0.2, 0.3, 0.4].map((energy) => ({ energy, valence: 0.2, danceability: 0.3, acousticness: 0.1, instrumentalness: 0.7, tempo: 110 })) })
@@ -227,6 +228,44 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     expect(bad.body.message).toContain('no es válido');
     await request(server).post('/me/import/resolve').send({ lines: ['x'] }).expect(401);
     await prisma.user.delete({ where: { id: guest.body.user.id } });
+  });
+
+  it('escuchas: guardar sin sumar dos veces, ver solo las propias, pasar a la cuenta y borrar', async () => {
+    const server = app.getHttpServer();
+    const guest = await request(server).post('/auth/guest').expect(200);
+    let cookie = cookieFrom(guest);
+    const save = (source: string, items: unknown) => request(server).post('/me/listens').set('Cookie', cookie).send({ source, items });
+    const get = async () => (await request(server).get('/me/listens').set('Cookie', cookie).expect(200)).body;
+    expect(await get()).toMatchObject({ plays: 0, songs: 0 });
+
+    await save('SPOTIFY', [{ name: 'Salir', artistName: 'Extremoduro', plays: 12 }, { name: 'Lithium', artistName: 'Nirvana', plays: 5 }]).expect(200);
+    // Otra vez lo mismo (menos completo) no suma ni baja; escrito distinto, es la misma canción
+    await save('SPOTIFY', [{ name: 'salir ', artistName: 'EXTREMODURO', plays: 3 }, { name: 'Lithium', artistName: 'Nirvana', plays: 8 }]).expect(200);
+    await request(server).post('/me/listens/lastfm').set('Cookie', cookie).send({ user: 'alguien' }).expect(200);
+    const data = await get();
+    expect(data).toMatchObject({ plays: 42, songs: 2 });
+    expect(data.tracks).toEqual([{ name: 'Lithium', artistName: 'Nirvana', plays: 30 }, { name: 'Salir', artistName: 'Extremoduro', plays: 12 }]);
+
+    await save('MANUAL', [{ name: 'x', artistName: 'y', plays: 1 }]).expect(400);
+    await save('SPOTIFY', [{ name: 'x', artistName: 'y', plays: 0 }]).expect(400);
+    await save('SPOTIFY', [{ name: 'x' + String.fromCharCode(0), artistName: 'y', plays: 1 }]).expect(400);
+    await request(server).get('/me/listens').expect(401);
+    const other = await request(server).post('/auth/guest').expect(200);
+    expect((await request(server).get('/me/listens').set('Cookie', cookieFrom(other)).expect(200)).body.songs).toBe(0);
+    await prisma.user.delete({ where: { id: other.body.user.id } });
+
+    // Al entrar en su cuenta, lo del invitado pasa a ella
+    // (directo al servicio: la ruta admite pocos inicios de sesión por minuto)
+    const { token } = await app.get(AuthService).login(email, password, guest.body.user);
+    cookie = `ms_session=${token}`;
+    expect((await get()).songs).toBe(2);
+    expect(await prisma.listen.count({ where: { userId: guest.body.user.id } })).toBe(0);
+
+    // Quitar lo importado de un sitio quita también sus escuchas
+    await request(server).delete('/me/tastes').query({ source: 'LASTFM' }).set('Cookie', cookie).expect(200);
+    expect((await get()).sources.map((x: { source: string }) => x.source)).toEqual(['SPOTIFY']);
+    expect((await request(server).delete('/me/listens').set('Cookie', cookie).expect(200)).body.removed).toBe(2);
+    expect((await get()).songs).toBe(0);
   });
 
   it('playlists: crear, añadir sin repetir, ordenar, quitar, y solo las propias', async () => {

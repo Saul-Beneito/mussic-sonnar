@@ -198,6 +198,13 @@ export function Ajustes({ user, learnFromLikes }: { user: User; learnFromLikes: 
         <div className="mt-3">
           <Mensaje result={privacy} />
         </div>
+        <p className="mt-3 text-sm text-muted">
+          Si al importar guardaste cuántas veces escuchas cada canción, puedes verlo y borrarlo en{" "}
+          <Link href="/mi-musica" className="text-accent-soft hover:underline">
+            Mi Música
+          </Link>
+          .
+        </p>
       </Card>
 
       <Card title="Sesión y cuenta">

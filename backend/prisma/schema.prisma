@@ -36,6 +36,7 @@ model User {
   dislikes       Dislike[]
   shown          ShownRecommendation[]
   playlists      Playlist[]
+  listens        Listen[]
 
   @@map("users")
 }
@@ -113,6 +114,23 @@ model Taste {
 
   @@unique([userId, kind, key])
   @@map("tastes")
+}
+
+// Cuántas veces ha escuchado cada canción, según lo que importó (solo si dio permiso al importar).
+// Una fila por canción y sitio: al volver a importar se queda el número mayor.
+model Listen {
+  userId     String      @map("user_id") @db.Uuid
+  source     TasteSource
+  key        String
+  name       String
+  artistName String      @map("artist_name")
+  plays      Int
+  updatedAt  DateTime    @default(now()) @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, source, key])
+  @@map("listens")
 }
 
 // Artistas, canciones y álbumes guardados como favoritos.
