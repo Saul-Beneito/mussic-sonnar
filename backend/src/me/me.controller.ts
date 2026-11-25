@@ -39,6 +39,10 @@ const FavoriteSchema = z
   .object({ kind: z.enum(['ARTIST', 'TRACK', 'ALBUM']), name: text, artistName: text.optional() })
   .refine((f) => f.kind === 'ARTIST' || f.artistName, { message: 'Falta el artista', path: ['artistName'] });
 
+const LikeSchema = z
+  .object({ kind: z.enum(['ARTIST', 'TRACK']), name: text, artistName: text.optional() })
+  .refine((l) => l.kind !== 'TRACK' || l.artistName, { message: 'Una canción necesita su artista', path: ['artistName'] });
+
 const Id = z.string().uuid();
 
 // Preferencias del test de gustos (las usa el algoritmo de recomendación)
@@ -230,6 +234,43 @@ export class MeController {
     // Que al llegar a Descubrir ya esté empezado
     void this.recommendations.warm(user.id);
     return { imported: count };
+  }
+
+  // Me gusta de Explorar: entra en los gustos y también queda como favorito (el corazón de toda la web).
+  // El id que se devuelve es el del gusto.
+  @Post('likes')
+  async addLike(@CurrentUser() user: PublicUser, @Body({ schema: LikeSchema }) sent: z.infer<typeof LikeSchema>) {
+    const { kind, name, artistName: artist } = await this.solo(sent);
+    const artistName = kind === 'TRACK' ? artist! : null;
+    const key = itemKey(name, artistName);
+    const own = { userId: user.id, kind, key };
+    const [taste, tastes, favorite, favorites] = await Promise.all([
+      this.prisma.taste.count({ where: own }),
+      this.prisma.taste.count({ where: { userId: user.id } }),
+      this.prisma.favorite.count({ where: own }),
+      this.prisma.favorite.count({ where: { userId: user.id } }),
+    ]);
+    if (!taste && tastes >= MAX_TASTES) throw new BadRequestException(`Puedes guardar hasta ${MAX_TASTES} gustos`);
+    if (!favorite && favorites >= MAX_FAVORITES) throw new BadRequestException(`Puedes guardar hasta ${MAX_FAVORITES} favoritos`);
+    const row = { ...own, name, artistName };
+    const [item] = await this.prisma.$transaction([
+      this.prisma.taste.upsert({ where: { userId_kind_key: own }, create: row, update: {}, select: fields }),
+      this.prisma.favorite.upsert({ where: { userId_kind_key: own }, create: row, update: {}, select: fields }),
+      this.prisma.dislike.deleteMany({ where: own }),
+    ]);
+    return { item };
+  }
+
+  // Quitar ese me gusta: sale de los gustos y de los favoritos
+  @Delete('likes/:id')
+  @HttpCode(204)
+  async removeLike(@CurrentUser() user: PublicUser, @Param('id', { schema: Id }) id: string) {
+    const taste = await this.prisma.taste.findFirst({ where: { id, userId: user.id, kind: { in: ['ARTIST', 'TRACK'] } } });
+    if (!taste) throw new NotFoundException('Ese gusto no existe');
+    await this.prisma.$transaction([
+      this.prisma.taste.delete({ where: { id } }),
+      this.prisma.favorite.deleteMany({ where: { userId: user.id, kind: taste.kind as 'ARTIST' | 'TRACK', key: taste.key } }),
+    ]);
   }
 
   @Get('favorites')

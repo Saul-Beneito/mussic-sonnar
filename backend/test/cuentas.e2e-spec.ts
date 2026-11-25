@@ -268,6 +268,37 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     expect((await get()).songs).toBe(0);
   });
 
+  it('me gusta de Explorar: entra en gustos y favoritos, quita el no me gusta y se deshace entero', async () => {
+    const server = app.getHttpServer();
+    const guest = await request(server).post('/auth/guest').expect(200);
+    const cookie = cookieFrom(guest);
+    const items = async (list: string) => (await request(server).get(`/me/${list}`).set('Cookie', cookie).expect(200)).body.items as { id: string; name: string }[];
+    const song = { kind: 'TRACK', name: 'Alison', artistName: 'Slowdive' };
+    await request(server).post('/me/dislikes').set('Cookie', cookie).send(song).expect(201);
+
+    const like = await request(server).post('/me/likes').set('Cookie', cookie).send(song).expect(201);
+    const again = await request(server).post('/me/likes').set('Cookie', cookie).send({ ...song, name: 'alison ' }).expect(201);
+    expect(again.body.item.id).toBe(like.body.item.id);
+    expect((await items('tastes')).map((t) => t.id)).toEqual([like.body.item.id]);
+    expect(await items('favorites')).toHaveLength(1);
+    expect(await items('dislikes')).toHaveLength(0);
+    // Una colaboración se guarda a nombre del artista principal
+    await request(server).post('/me/likes').set('Cookie', cookie).send({ kind: 'ARTIST', name: 'Kase.O, Rozalén' }).expect(201);
+    expect((await items('tastes')).map((t) => t.name)).toContain('Kase.O');
+
+    await request(server).post('/me/likes').set('Cookie', cookie).send({ kind: 'TRACK', name: 'Alison' }).expect(400);
+    await request(server).post('/me/likes').set('Cookie', cookie).send({ kind: 'GENRE', name: 'rock' }).expect(400);
+    await request(server).post('/me/likes').send(song).expect(401);
+    // Nadie quita los me gusta de otro
+    const other = await request(server).post('/auth/guest').expect(200);
+    await request(server).delete(`/me/likes/${like.body.item.id}`).set('Cookie', cookieFrom(other)).expect(404);
+
+    await request(server).delete(`/me/likes/${like.body.item.id}`).set('Cookie', cookie).expect(204);
+    expect((await items('tastes')).map((t) => t.name)).toEqual(['Kase.O']);
+    expect((await items('favorites')).map((t) => t.name)).toEqual(['Kase.O']);
+    await prisma.user.deleteMany({ where: { id: { in: [guest.body.user.id, other.body.user.id] } } });
+  });
+
   it('playlists: crear, añadir sin repetir, ordenar, quitar, y solo las propias', async () => {
     const server = app.getHttpServer();
     const guest = await request(server).post('/auth/guest').expect(200);

@@ -6,12 +6,9 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/:path*` }];
   },
-  // Explorar ya no existe: las páginas de género están en /genero
+  // Las páginas de género estaban en /explorar/<género>
   async redirects() {
-    return [
-      { source: "/explorar", destination: "/descubrir", permanent: false },
-      { source: "/explorar/:genero", destination: "/genero/:genero", permanent: false },
-    ];
+    return [{ source: "/explorar/:genero", destination: "/genero/:genero", permanent: false }];
   },
   // Portadas de álbum (Last.fm y Deezer)
   images: {

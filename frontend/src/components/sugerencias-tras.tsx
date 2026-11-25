@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { api } from "@/lib/api-client";
 import { albumHref, artistHref } from "@/lib/types";
 import { ArtistImage } from "./artist-image";
-import { BotonGuardar, LIKED_EVENT, type LikedDetail } from "./boton-guardar";
+import { BotonGuardar, LIKED_EVENT, type LikedDetail, type SaveList } from "./boton-guardar";
 import { BotonPlaylist } from "./boton-playlist";
 import { BotonPreview, stopPreview } from "./boton-preview";
 import { Portada } from "./portada";
@@ -55,12 +55,15 @@ export function SugerenciasTras({
   artist,
   layout = "grid",
   anywhere = false,
+  list = "favorites",
 }: {
   kind: "TRACK" | "ARTIST" | "ALBUM";
   name: string;
   artist?: string;
   layout?: "grid" | "list" | "block";
   anywhere?: boolean;
+  // Dónde guardan los corazones de las sugerencias (los álbumes, siempre en favoritos)
+  list?: SaveList;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
@@ -150,10 +153,10 @@ export function SugerenciasTras({
                         </Link>
                       </div>
                       <BotonPreview artist={t.artist} track={t.name} />
-                      <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={t.artist} loggedIn size="sm" />
+                      <BotonGuardar list={list} kind="TRACK" name={t.name} artistName={t.artist} loggedIn size="sm" />
                     </li>
                     {/* Al dar me gusta a una sugerencia, se abre otro recuadro debajo */}
-                    <SugerenciasTras kind="TRACK" name={t.name} artist={t.artist} layout="list" />
+                    <SugerenciasTras kind="TRACK" name={t.name} artist={t.artist} layout="list" list={list} />
                   </Fragment>
                   ))}
                 </ul>
@@ -169,10 +172,10 @@ export function SugerenciasTras({
                         <p className="truncate text-sm font-medium">{a.name}</p>
                         <p className="text-xs text-muted">{Math.round(a.match * 100)} % de similitud</p>
                       </Link>
-                      <BotonGuardar list="favorites" kind="ARTIST" name={a.name} loggedIn size="sm" />
+                      <BotonGuardar list={list} kind="ARTIST" name={a.name} loggedIn size="sm" />
                     </li>
                     {/* Al dar me gusta a una sugerencia, se abre otro recuadro debajo */}
-                    <SugerenciasTras kind="ARTIST" name={a.name} layout="list" />
+                    <SugerenciasTras kind="ARTIST" name={a.name} layout="list" list={list} />
                   </Fragment>
                   ))}
                 </ul>

@@ -14,6 +14,19 @@ export interface LikedDetail {
   origin: HTMLElement | null;
 }
 
+// Algo se ha guardado o quitado (`id` nulo) con un corazón
+export const SAVED_EVENT = "mussic:saved";
+export interface SavedDetail {
+  list: SaveList;
+  kind: string;
+  name: string;
+  artistName?: string;
+  id: string | null;
+}
+
+// favorites: corazón de toda la web · tastes: "+" · likes: corazón de Explorar, que guarda en gustos y en favoritos
+export type SaveList = "favorites" | "tastes" | "likes";
+
 // Me gusta y no me gusta se excluyen: cuando se marca uno, el otro botón del mismo elemento se desmarca
 const OPINION_EVENT = "mussic:opinion";
 interface OpinionDetail {
@@ -50,12 +63,12 @@ const subscribe = (l: () => void) => {
 };
 const emptyDislikes = new Map<string, string>();
 
-// Botón de corazón (favoritos) o de "+" (gustos). Guarda o quita en el backend.
+// Botón de corazón (favoritos o me gusta) o de "+" (gustos). Guarda o quita en el backend.
 // Con las canciones va también el de añadir a una playlist (en móvil solo si `playlist="siempre"`, no cabe).
 // Con los favoritos va al lado el botón de "no me gusta" (salvo `noMeGusta={false}`).
 // Sin sesión, lleva a iniciar sesión y vuelve a la misma página.
 export function BotonGuardar(props: {
-  list: "favorites" | "tastes";
+  list: SaveList;
   kind: string;
   name: string;
   artistName?: string;
@@ -65,7 +78,7 @@ export function BotonGuardar(props: {
   noMeGusta?: boolean;
   playlist?: "siempre" | "no";
 }) {
-  if (props.list === "favorites" && props.noMeGusta !== false) {
+  if (props.list !== "tastes" && props.noMeGusta !== false) {
     return (
       <span className="inline-flex shrink-0 items-center gap-1.5">
         {props.kind === "TRACK" && props.artistName && props.playlist !== "no" && (
@@ -88,7 +101,7 @@ function Corazon({
   loggedIn,
   size = "md",
 }: {
-  list: "favorites" | "tastes";
+  list: SaveList;
   kind: string;
   name: string;
   artistName?: string;
@@ -104,20 +117,29 @@ function Corazon({
   const button = useRef<HTMLButtonElement>(null);
   const key = opinionKey(kind, name, artistName);
 
-  // Si se marca "no me gusta" en este mismo elemento, el corazón se vacía (el backend ya lo ha quitado)
+  // Si se marca "no me gusta" en este mismo elemento, el corazón se vacía. El backend ya lo ha quitado de
+  // favoritos; con los de Explorar hay que quitarlo también de los gustos.
   useEffect(() => {
-    if (list !== "favorites") return;
+    if (list === "tastes") return;
     const on = (e: Event) => {
       const d = (e as CustomEvent<OpinionDetail>).detail;
-      if (d.key === key && d.value === "dislike") setSavedId(null);
+      if (d.key !== key || d.value !== "dislike") return;
+      setSavedId(null);
+      if (savedId && list === "likes") {
+        api(`/me/likes/${savedId}`, { method: "DELETE" })
+          .then(() => window.dispatchEvent(new CustomEvent<SavedDetail>(SAVED_EVENT, { detail: { list, kind, name, artistName, id: null } })))
+          .catch(() => setSavedId(savedId));
+      }
     };
     window.addEventListener(OPINION_EVENT, on);
     return () => window.removeEventListener(OPINION_EVENT, on);
-  }, [key, list]);
+  }, [key, list, savedId, kind, name, artistName]);
 
   const saved = savedId !== null;
   const what = list === "favorites" ? "favoritos" : "tus gustos";
   const label = saved ? `Quitar ${name} de ${what}` : `Añadir ${name} a ${what}`;
+
+  const announce = (id: string | null) => window.dispatchEvent(new CustomEvent<SavedDetail>(SAVED_EVENT, { detail: { list, kind, name, artistName, id } }));
 
   async function toggle() {
     if (!loggedIn) {
@@ -130,12 +152,14 @@ function Corazon({
       if (saved) {
         await api(`/me/${list}/${savedId}`, { method: "DELETE" });
         setSavedId(null);
+        announce(null);
       } else {
         const { item } = await api<{ item: SavedItem }>(`/me/${list}`, { body: { kind, name, artistName } });
         setSavedId(item.id);
+        announce(item.id);
         // Avisa al recuadro de sugerencias que haya justo debajo de este elemento (ver sugerencias-tras.tsx).
         // La página no se recarga: lo que te gusta se queda donde está, con el corazón lleno.
-        if (list === "favorites") {
+        if (list !== "tastes") {
           window.dispatchEvent(new CustomEvent<OpinionDetail>(OPINION_EVENT, { detail: { key, value: "like" } }));
           window.dispatchEvent(new CustomEvent<LikedDetail>(LIKED_EVENT, { detail: { kind, name, artistName: artistName ?? name, origin: button.current } }));
         }
@@ -169,7 +193,7 @@ function Corazon({
             : "border-line bg-black/40 text-muted hover:border-accent/60 hover:text-foreground"
       }`}
     >
-      {list === "favorites" ? (
+      {list !== "tastes" ? (
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
           <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10" strokeLinejoin="round" />
         </svg>

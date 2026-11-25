@@ -13,6 +13,7 @@ export { Logo };
 export const navItems: { href: string; label: string; icon: string }[] = [
   { href: "/", label: "Inicio", icon: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
   { href: "/descubrir", label: "Descubrir", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m3.5 5.5-2 5-5 2 2-5z" },
+  { href: "/explorar", label: "Explorar", icon: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.3 15.3 20.5 20.5" },
   { href: "/mi-musica", label: "Mi Música", icon: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0m11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0" },
   { href: "/playlists", label: "Playlists", icon: "M4 7h11M4 12h7M4 17h7M17 12v8M13 16h8" },
   { href: "/favoritos", label: "Favoritos", icon: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10" },
@@ -69,7 +70,7 @@ export function SiteHeader({ user }: { user: User | null }) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative rounded-full px-3 py-2 text-sm transition-colors lg:px-4 ${active ? "text-accent-soft" : "text-muted hover:text-foreground"}`}
+                  className={`relative rounded-full px-2.5 py-2 text-sm transition-colors lg:px-4 ${active ? "text-accent-soft" : "text-muted hover:text-foreground"}`}
                 >
                   {active && (
                     <motion.span
@@ -118,16 +119,15 @@ export function SiteHeader({ user }: { user: User | null }) {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
         aria-label="Principal (móvil)"
       >
-        <ul className="grid grid-cols-5">
+        <ul className="grid grid-cols-6">
           {navItems.map((item) => {
-            // En móvil, las playlists cuelgan de Favoritos
-            const active = isActive(pathname, item.href) || (item.href === "/favoritos" && isActive(pathname, "/playlists"));
+            const active = isActive(pathname, item.href);
             return (
               <li key={item.href}>
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex flex-col items-center gap-1 py-2.5 text-[11px] ${active ? "text-accent-soft" : "text-muted"}`}
+                  className={`flex flex-col items-center gap-1 py-2.5 text-[10px] whitespace-nowrap ${active ? "text-accent-soft" : "text-muted"}`}
                 >
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
                     <path d={item.icon} />

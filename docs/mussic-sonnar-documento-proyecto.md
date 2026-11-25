@@ -247,7 +247,8 @@ Todas las pantallas con datos inventados, marcados con la etiqueta DEMO (`fronte
 |---|---|---|
 | `/` | Inicio | Titular, botones "Elegir mis gustos" (lleva al test, Fase 2) y "Importar mis gustos" con su explicación, enlaces "Registrarse / Ya tengo cuenta" y "Cómo funciona" |
 | `/descubrir` | Descubrir | Pestañas de los 3 modos (por defecto Descubrimiento, como dice este documento; el mockup marcaba Parecidos), % de afinidad, motivo de cada recomendación, descubrimiento del día y canciones nuevas |
-| `/genero/[genero]` | Género | Artistas, emergentes, canciones y discos de un género. Explorar se quitó el 2026-11-24 (`/explorar` lleva a Descubrir) |
+| `/genero/[genero]` | Género | Artistas, emergentes, canciones y discos de un género. Antes colgaban de Explorar (`/explorar/<género>` lleva aquí) |
+| `/explorar` | Explorar | Desde el 2026-11-25: buscar artistas y canciones mientras se escribe. El corazón (`/me/likes`) guarda en gustos y en favoritos; quitarlo lo quita de los dos, y «no me gusta» también. Debajo se abren parecidos. Sin buscar, lo último añadido a los gustos |
 | `/mi-musica` | Mi Música | Perfil, estadísticas, editor de gustos manuales, artistas favoritos y evolución de gustos |
 | `/favoritos` | Favoritos | Pestañas Artistas, Canciones y Álbumes |
 | `/artista/[slug]` | Artista | No está en el mockup. Motivo de la recomendación, perfil de sonido, canciones, similares y botón de favorito |
@@ -350,7 +351,7 @@ Migración `perfiles_de_sonido`: tablas `artist_sounds`, `api_cache` y `shown_re
 
 **Caché de Last.fm en la base de datos (`api_cache`).** Sobrevive a los reinicios y, si Last.fm no responde, se usa la última respuesta guardada (hasta 30 días caducada): lo que ya se haya visto sigue funcionando. La clave de la API no se guarda.
 
-**Explorar (quitado el 2026-11-24).** Sus páginas de género siguen en `/genero/[genero]`, a las que se llega desde las fichas de artistas y discos, la búsqueda y las estadísticas. Antes: Los 82 géneros (populares, por familias, todos o buscando), "Géneros nuevos para ti" (frecuentes entre tus candidatos y que no tienes) y "Artistas emergentes para ti". Cada género (`/explorar/[etiqueta]`, `GET /music/genre`) tiene descripción, los más escuchados, los menos conocidos (puestos 151 a 200 de la etiqueta con menos de 150 mil oyentes; en géneros enormes como rock o pop se mira hasta el puesto 950), canciones y álbumes, siempre de artistas comprobados. Las etiquetas de la ficha de artista y de Buscar llevan a su género.
+**Explorar de géneros (quitado el 2026-11-24; desde el 25 Explorar es un buscador).** Sus páginas de género siguen en `/genero/[genero]`, a las que se llega desde las fichas de artistas y discos, la búsqueda y las estadísticas. Antes: Los 82 géneros (populares, por familias, todos o buscando), "Géneros nuevos para ti" (frecuentes entre tus candidatos y que no tienes) y "Artistas emergentes para ti". Cada género (`/explorar/[etiqueta]`, `GET /music/genre`) tiene descripción, los más escuchados, los menos conocidos (puestos 151 a 200 de la etiqueta con menos de 150 mil oyentes; en géneros enormes como rock o pop se mira hasta el puesto 950), canciones y álbumes, siempre de artistas comprobados. Las etiquetas de la ficha de artista y de Buscar llevan a su género.
 
 **Otras pantallas.** Perfil de sonido en la ficha del artista (`GET /music/artist-sound`) y "Tu sonido" en Mi Música (`GET /me/sound`). Los datos DEMO de artistas y géneros se han eliminado. En las tarjetas de artista, los botones van debajo del texto (lo tapaban).
 
@@ -389,7 +390,7 @@ Migración `playlists_y_aprendizaje`: tablas `playlists` y `playlist_items`, aju
 
 **Ya no queda nada DEMO.** El interruptor "Mostrar mi perfil a mis amigos" se ha quitado: en la web no hay amigos.
 
-**Comprobado:** 147 pruebas unitarias y 14 e2e del backend, 23 del frontend, y las pantallas en el navegador con las APIs reales (2026-11-24): playlists nuevas en 2 a 8 s (hasta 15 s si hay que calcular perfiles de sonido), aprendizaje con 10 opiniones y apagado en Ajustes.
+**Comprobado:** 147 pruebas unitarias y 15 e2e del backend, 23 del frontend, y las pantallas en el navegador con las APIs reales (2026-11-24): playlists nuevas en 2 a 8 s (hasta 15 s si hay que calcular perfiles de sonido), aprendizaje con 10 opiniones y apagado en Ajustes.
 
 ## Idiomas
 
