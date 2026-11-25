@@ -1,0 +1,43 @@
+#!/bin/sh
+# Antes de subir a GitHub:
+#  1. No deja subir directamente a main: los cambios entran con un pull request.
+#  2. No deja subir una rama si falla el frontend o el backend (npm run comprobar).
+# Se activa solo con `npm install` (script "prepare" de package.json).
+
+ninguno=0000000000000000000000000000000000000000
+comprobar=no
+
+while read -r ref_local sha_local ref_remota sha_remoto; do
+  if [ "$ref_remota" = "refs/heads/main" ]; then
+    echo "" >&2
+    echo "NO SE HA SUBIDO: a main solo se entra con un pull request." >&2
+    echo "  git switch -c nombre-de-la-rama" >&2
+    echo "  git push -u origin nombre-de-la-rama" >&2
+    echo "y abre el pull request en GitHub." >&2
+    exit 1
+  fi
+  case "$ref_remota" in refs/heads/*) ;; *) continue ;; esac
+  # Borrar una rama no necesita comprobaciones
+  [ "$sha_local" = "$ninguno" ] && continue
+  if [ "$sha_local" != "$(git rev-parse HEAD)" ]; then
+    echo "NO SE HA SUBIDO: cambia primero a la rama que quieres subir ($ref_local)." >&2
+    exit 1
+  fi
+  comprobar=si
+done
+
+[ "$comprobar" = "no" ] && exit 0
+
+# Se comprueba lo que hay en la carpeta: tiene que ser lo mismo que se sube
+if [ -n "$(git status --porcelain)" ]; then
+  echo "NO SE HA SUBIDO: hay cambios sin guardar en un commit. Guárdalos o apártalos con: git stash -u" >&2
+  exit 1
+fi
+
+# Git deja estas variables puestas y confunden a otros programas que usan git
+unset GIT_DIR GIT_WORK_TREE
+node scripts/comprobar.mjs </dev/null || {
+  echo "" >&2
+  echo "NO SE HA SUBIDO: corrige los errores de arriba y vuelve a intentarlo." >&2
+  exit 1
+}

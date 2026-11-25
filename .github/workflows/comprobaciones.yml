@@ -1,0 +1,89 @@
+# Se pasan en cada pull request a main. Sin las dos en verde no se puede fusionar.
+name: Comprobaciones
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Si se sube otra vez a la misma rama, se cancela la comprobación anterior
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: mussic
+          POSTGRES_PASSWORD: solo-para-pruebas
+          POSTGRES_DB: mussic_sonnar
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U mussic -d mussic_sonnar"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Base de datos de usar y tirar, solo existe mientras dura la comprobación
+      DATABASE_URL: postgresql://mussic:solo-para-pruebas@localhost:5432/mussic_sonnar?schema=public
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Instalar
+        run: npm ci
+      - name: Estilo
+        run: npm run lint
+      - name: Tipos
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Pruebas
+        run: npm test
+      - name: Migraciones de la base de datos
+        run: npx prisma migrate deploy
+      - name: Pruebas de principio a fin
+        run: npm run test:e2e
+      - name: Compilar
+        run: npm run build
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Instalar
+        run: npm ci
+      # Las pruebas del frontend usan el Vitest del backend
+      - name: Instalar Vitest
+        run: npm ci --ignore-scripts
+        working-directory: backend
+      - name: Estilo
+        run: npm run lint
+      - name: Pruebas
+        run: npm test
+      - name: Compilar y tipos
+        run: npm run build

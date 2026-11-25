@@ -23,10 +23,11 @@ function zip(entries: E[]) {
   e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(entries.length, 8); e.writeUInt16LE(entries.length, 10); e.writeUInt32LE(d.length, 12); e.writeUInt32LE(off, 16);
   return Buffer.concat([...parts, d, e]);
 }
-const f = (data: string | Buffer, name: string) => new File([data as any], name);
-const A = (r: any) => r.artists.map((a: any) => `${a.name}:${a.count}`);
-const T = (r: any) => r.tracks.map((a: any) => `${a.artistName}/${a.name}:${a.count}`);
-const L = (r: any) => r.listens.map((a: any) => `${a.artistName}/${a.name}:${a.plays}`);
+type Leido = Awaited<ReturnType<typeof readImportFiles>>;
+const f = (data: string | Buffer, name: string) => new File([data as BlobPart], name);
+const A = (r: Leido) => r.artists.map((a) => `${a.name}:${a.count}`);
+const T = (r: Leido) => r.tracks.map((a) => `${a.artistName}/${a.name}:${a.count}`);
+const L = (r: Leido) => r.listens.map((a) => `${a.artistName}/${a.name}:${a.plays}`);
 const play = (a: string, t: string, ms = 60000) => ({ endTime: 'x', artistName: a, trackName: t, msPlayed: ms });
 
 describe('Spotify', () => {

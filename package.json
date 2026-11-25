@@ -4,9 +4,11 @@
   "description": "Buscador musical personalizado para descubrir artistas, canciones y géneros",
   "scripts": {
     "postinstall": "npm --prefix frontend install && npm --prefix backend install",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "dev": "concurrently -k -n api,web -c magenta,cyan \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
     "test": "npm --prefix backend test && npm --prefix frontend test",
+    "comprobar": "node scripts/comprobar.mjs",
     "db:migrate": "npm --prefix backend run db:migrate"
   },
   "devDependencies": {

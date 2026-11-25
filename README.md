@@ -41,3 +41,13 @@ Requisitos: Node.js y PostgreSQL instalado como servicio.
 5. **Arrancar:** `npm run dev` y abrir http://localhost:3000. La página indica si el backend y la base de datos están conectados.
 
 Otros comandos: `npm test` (tests del backend), `npm run build`, `npm --prefix backend run db:studio` (ver la base de datos en el navegador).
+
+## Subir cambios
+
+A `main` solo se entra con un pull request:
+
+1. `git switch -c nombre-de-la-rama`, hacer los cambios y guardarlos en un commit.
+2. `git push -u origin nombre-de-la-rama`. Antes de subir se pasa `npm run comprobar` (estilo, tipos, pruebas y compilación del frontend y del backend, medio minuto); si algo falla, no se sube.
+3. Abrir el pull request en GitHub. Allí se repite en limpio, con una base de datos vacía y las pruebas e2e (`.github/workflows/comprobaciones.yml`).
+
+El bloqueo local está en `.githooks/pre-push` y se activa solo con `npm install`.
