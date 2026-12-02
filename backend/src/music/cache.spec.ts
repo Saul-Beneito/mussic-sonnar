@@ -55,6 +55,22 @@ describe('caché de datos musicales', () => {
   });
 });
 
+describe('fans que llegan con otras respuestas', () => {
+  it('un artista que sale entre los parecidos no se vuelve a buscar', async () => {
+    const { make } = setup();
+    const deezer = {
+      get: vi.fn(async (path: string) =>
+        path.endsWith('/related') ? { data: [{ id: 2, name: 'Ride', nb_fan: 25000, link: '' }] } : { data: [{ id: 1, name: 'Slowdive', nb_fan: 300000, link: '' }] },
+      ),
+    };
+    const music = make(deezer);
+    expect(await music.similarArtists('Slowdive')).toEqual([{ name: 'Ride', match: 1 }]);
+    expect(deezer.get).toHaveBeenCalledTimes(2);
+    expect(await music.findArtist('ride')).toEqual({ name: 'Ride', listeners: 25000 });
+    expect(deezer.get).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('ediciones de un disco', () => {
   it('se quitan las ediciones especiales pero no el resto del título', () => {
     expect(withoutEdition('Holy Diver (Deluxe Edition)')).toBe('Holy Diver');

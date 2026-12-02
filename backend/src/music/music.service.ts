@@ -230,6 +230,7 @@ export class MusicService implements OnModuleInit {
       const k = normalizeName(n);
       return !qKey || k.includes(qKey) || (k.length >= 3 && qKey.includes(k));
     };
+    this.learnArtists((artists.data ?? []) as Json[]);
     const allArtists = ((artists.data ?? []) as Json[]).map((a) => ({ name: String(a.name), listeners: Number(a.nb_fan) || 0 }));
     const foundArtists = allArtists.some((a) => named(a.name)) ? allArtists.filter((a) => named(a.name)) : allArtists;
     // Quita copias mal escritas o subidas por error cuando hay un resultado mucho mayor. Un artista emergente
@@ -274,9 +275,25 @@ export class MusicService implements OnModuleInit {
     if (!key) return null;
     return this.cached(`dz:artist:${key}`, WEEK, async () => {
       const data = await this.deezer.get<Json>('/search/artist', { q: name, limit: '10' });
+      this.learnArtists((data.data ?? []) as Json[]);
       const best = ((data.data ?? []) as Json[]).filter((a) => (normalizeName(String(a.name)) || String(a.name).toLowerCase()) === key).sort((a, b) => (Number(b.nb_fan) || 0) - (Number(a.nb_fan) || 0))[0];
       return best ? { id: Number(best.id), name: String(best.name), fans: Number(best.nb_fan) || 0, link: String(best.link ?? '') } : null;
     });
+  }
+
+  // Las respuestas de Deezer con listas de artistas (parecidos, búsquedas) ya traen sus fans: se apuntan para no
+  // tener que buscar luego cada artista uno a uno. Solo en memoria: la lista de la que salen sí está guardada, y al
+  // volver a leerla se apuntan otra vez. Con dos artistas del mismo nombre se queda el de más fans, como al buscar.
+  private learnArtists(list: Json[]) {
+    const expires = Date.now() + WEEK * 1000;
+    for (const a of list) {
+      if (a.nb_fan === undefined || !a.name || !a.id) continue;
+      const key = `dz:artist:${normalizeName(String(a.name)) || String(a.name).trim().toLowerCase()}`;
+      const known = this.cache.get(key);
+      const fans = Number(a.nb_fan) || 0;
+      if (known && known.expires > Date.now() && ((known.value as { v: DzArtist | null }).v?.fans ?? -1) >= fans) continue;
+      this.remember(key, { v: { id: Number(a.id), name: String(a.name), fans, link: String(a.link ?? '') } }, expires);
+    }
   }
 
   private async dzArtist(name: string): Promise<DzArtist> {
@@ -354,6 +371,7 @@ export class MusicService implements OnModuleInit {
   // Artistas parecidos según Deezer; "match" baja con el puesto
   private async dzRelated(a: DzArtist, limit: number): Promise<{ name: string; match: number }[]> {
     const data = await this.cached(`dz:related:${a.id}`, DAY, () => this.deezer.get<Json>(`/artist/${a.id}/related`, { limit: '50' }));
+    this.learnArtists((data.data ?? []) as Json[]);
     const all = ((data.data ?? []) as Json[]).map((s) => String(s.name));
     return all.slice(0, limit).map((name, i) => ({ name, match: Math.max(0.05, 1 - i / Math.max(all.length, 10)) }));
   }
