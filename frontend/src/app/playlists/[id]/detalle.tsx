@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArtistImage } from "@/components/artist-image";
 import { BotonGuardar } from "@/components/boton-guardar";
 import { BotonPreview, playAll, stopPreview, usePlaying } from "@/components/boton-preview";
+import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { artistHref, itemKey, type PlaylistFull, type PlaylistItem, type SearchResults } from "@/lib/types";
@@ -196,6 +197,7 @@ export function Detalle({ playlist, favorites }: { playlist: PlaylistFull; favor
                   </Link>
                 </div>
                 <BotonPreview artist={item.artistName} track={item.name} />
+                <BotonAbrirEn artist={item.artistName} track={item.name} />
                 <BotonGuardar list="favorites" noMeGusta={false} kind="TRACK" name={item.name} artistName={item.artistName} savedId={favId(item)} loggedIn size="sm" />
               </div>
               <div className="mt-1 flex items-center gap-1 pl-14 text-xs text-muted sm:pl-[5.5rem]">
@@ -284,6 +286,7 @@ function Anadir({
                 {t.name} <span className="text-muted">· {t.artist}</span>
               </span>
               <BotonPreview artist={t.artist} track={t.name} />
+              <BotonAbrirEn artist={t.artist} track={t.name} />
               <button type="button" disabled={have || busy} onClick={() => onAdd([{ name: t.name, artist: t.artist }])} className="shrink-0 rounded-full border border-line px-3 py-1 text-xs hover:border-accent/60 disabled:opacity-50">
                 {have ? "Añadida" : "Añadir"}
               </button>

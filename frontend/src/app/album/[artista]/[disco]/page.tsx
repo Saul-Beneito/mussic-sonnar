@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Fragment, Suspense } from "react";
 import { BotonGuardar } from "@/components/boton-guardar";
 import { BotonPreview } from "@/components/boton-preview";
+import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { Portada } from "@/components/portada";
 import { SectionTitle } from "@/components/ui";
@@ -84,7 +85,7 @@ async function Album({ params }: { params: Params }) {
             <ol className="divide-y divide-line rounded-2xl border border-line">
               {album.tracks.map((t, i) => (
               <Fragment key={`${i}-${t.name}`}>
-                <li key={`${i}-${t.name}`} className="flex items-center gap-4 px-4 py-2.5">
+                <li key={`${i}-${t.name}`} className="flex items-center gap-2 px-3 py-2.5 sm:gap-4 sm:px-4">
                   <span className="w-5 text-right text-sm text-muted tabular-nums">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate">
                     {t.name}
@@ -94,8 +95,9 @@ async function Album({ params }: { params: Params }) {
                       </span>
                     )}
                   </span>
-                  <span className="text-sm text-muted tabular-nums">{duration(t.duration)}</span>
+                  <span className="hidden text-sm text-muted tabular-nums sm:inline">{duration(t.duration)}</span>
                   <BotonPreview artist={album.artist} track={t.name} />
+                  <BotonAbrirEn artist={album.artist} track={t.name} />
                   <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={album.artist} savedId={favId("TRACK", t.name)} loggedIn={loggedIn} size="sm" />
                 </li>
                 <SugerenciasTras kind="TRACK" name={t.name} artist={album.artist} layout="list" />

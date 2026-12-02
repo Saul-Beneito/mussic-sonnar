@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArtistImage } from "@/components/artist-image";
 import { BotonGuardar } from "@/components/boton-guardar";
 import { BotonPreview } from "@/components/boton-preview";
+import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { FadeIn } from "@/components/fade-in";
 import { SelectorIdiomas } from "@/components/idiomas";
 import { Portada } from "@/components/portada";
@@ -175,6 +176,7 @@ export function EnVivo({ initial, favorites, mas }: { initial: Progress; favorit
                 </div>
                 <span className="hidden text-xs text-accent-soft tabular-nums sm:block">{t.score}%</span>
                 <BotonPreview artist={t.artist} track={t.name} available={t.playable} />
+                <BotonAbrirEn artist={t.artist} track={t.name} />
                 <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={t.artist} savedId={favId("TRACK", t.artist, t.name)} loggedIn size="sm" />
               </li>
               <SugerenciasTras kind="TRACK" name={t.name} artist={t.artist} layout="list" />

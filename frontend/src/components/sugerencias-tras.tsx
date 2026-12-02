@@ -9,6 +9,7 @@ import { ArtistImage } from "./artist-image";
 import { BotonGuardar, LIKED_EVENT, type LikedDetail, type SaveList } from "./boton-guardar";
 import { BotonPlaylist } from "./boton-playlist";
 import { BotonPreview, stopPreview } from "./boton-preview";
+import { BotonAbrirEn } from "./boton-abrir-en";
 import { Portada } from "./portada";
 
 // Recuadro "Más como esto" que aparece justo debajo de algo al darle me gusta:
@@ -153,6 +154,7 @@ export function SugerenciasTras({
                         </Link>
                       </div>
                       <BotonPreview artist={t.artist} track={t.name} />
+                      <BotonAbrirEn artist={t.artist} track={t.name} />
                       <BotonGuardar list={list} kind="TRACK" name={t.name} artistName={t.artist} loggedIn size="sm" />
                     </li>
                     {/* Al dar me gusta a una sugerencia, se abre otro recuadro debajo */}

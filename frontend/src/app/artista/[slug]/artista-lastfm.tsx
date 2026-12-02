@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BotonGuardar } from "@/components/boton-guardar";
 import { BotonPreview } from "@/components/boton-preview";
+import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { ArtistImage } from "@/components/artist-image";
 import { Portada } from "@/components/portada";
@@ -96,6 +97,7 @@ export async function ArtistaLastfm({ name }: { name: string }) {
                   <span className="w-5 text-sm text-muted tabular-nums">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate">{t.name}</span>
                   <BotonPreview artist={artist.name} track={t.name} />
+                  <BotonAbrirEn artist={artist.name} track={t.name} />
                   <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={artist.name} savedId={favId("TRACK", t.name, artist.name)} loggedIn={loggedIn} size="sm" />
                 </li>
                 <SugerenciasTras kind="TRACK" name={t.name} artist={artist.name} layout="list" />

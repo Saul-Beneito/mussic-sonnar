@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { ArtistImage } from "@/components/artist-image";
 import { BotonGuardar } from "@/components/boton-guardar";
 import { BotonPreview } from "@/components/boton-preview";
+import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { Portada } from "@/components/portada";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { ArtistTile } from "@/components/ui";
@@ -64,6 +65,7 @@ function Contenido({ section, favIds }: { section: MoreSection; favIds: Record<s
                 <p className="truncate text-xs text-muted">{t.reason}</p>
               </div>
               <BotonPreview artist={t.artist} track={t.name} />
+              <BotonAbrirEn artist={t.artist} track={t.name} />
               <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={t.artist} savedId={fav("TRACK", t.artist, t.name)} loggedIn size="sm" />
             </li>
             <SugerenciasTras kind="TRACK" name={t.name} artist={t.artist} layout="list" />
