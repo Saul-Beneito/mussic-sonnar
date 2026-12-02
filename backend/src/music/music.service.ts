@@ -516,7 +516,7 @@ export class MusicService implements OnModuleInit {
 
   // ---- Discos y canciones ----
 
-  // Ficha de un disco (Deezer): canciones, géneros, fans, fecha y sello
+  // Ficha de un disco: canciones, géneros, fans, fecha y sello (Deezer) y descripción (Wikipedia)
   async albumInfo(artist: string, album: string) {
     const found = await this.cached(`dz:album:${normalizeName(artist)}:${normalizeName(album)}`, DAY, async () => {
       // La búsqueda avanzada de Deezer (artist:"…" album:"…") falla con discos que sí tiene: se busca en texto libre
@@ -532,18 +532,46 @@ export class MusicService implements OnModuleInit {
       return pick ? this.deezer.get<Json>(`/album/${pick.id}`) : null;
     });
     if (!found) throw new NotFoundException('No hemos encontrado ese disco');
+    const name = withoutEdition(String(found.title));
+    const albumArtist = await this.solo(String(found.artist?.name ?? artist));
     return {
-      name: withoutEdition(String(found.title)),
-      artist: await this.solo(String(found.artist?.name ?? artist)),
+      name,
+      artist: albumArtist,
       image: (found.cover_xl as string | undefined) ?? null,
       listeners: Number(found.fans) || 0,
       playcount: 0,
       tags: listedGenres(((found.genres?.data ?? []) as Json[]).map((g) => String(g.name).toLowerCase())),
-      description: null as string | null,
+      description: await this.albumDescription(albumArtist, name).catch(() => null),
       releaseDate: (found.release_date as string | undefined) || null,
       label: (found.label as string | undefined) || null,
       tracks: ((found.tracks?.data ?? []) as Json[]).map((t) => ({ name: String(t.title_short || t.title), duration: Number(t.duration) || 0 })),
     };
+  }
+
+  // Descripción del disco en Wikipedia (en español si existe). Solo vale una página que hable de ese disco
+  // de ese artista: con el título del disco, el nombre del artista y la palabra "álbum" (o "album", "EP").
+  private async albumDescription(artist: string, album: string): Promise<string | null> {
+    return this.cached(`wiki:album:${normalizeName(artist)}:${normalizeName(album)}`, WEEK, async () => {
+      const albumKey = normalizeName(album);
+      const artistKey = normalizeName(artist);
+      for (const [lang, hint, kind] of [
+        ['es', 'álbum de', /(?<!\p{L})(álbum|disco|EP|recopilatorio)(?!\p{L})/iu],
+        ['en', 'album by', /(?<!\p{L})(album|EP|compilation)(?!\p{L})/iu],
+      ] as const) {
+        const title = await this.wiki.search(lang, `${album} ${hint} ${artist}`);
+        // El título de la página empieza por el del disco ("Nevermind", "Nevermind (álbum)"; no "Classic Albums: Nirvana - Nevermind")
+        if (!title || !albumKey || !normalizeName(title).startsWith(albumKey)) continue;
+        const page = await this.wiki.summary(lang, title);
+        const text = `${page?.description ?? ''} ${page?.extract ?? ''}`;
+        // La canción que da nombre al disco ("Holy Diver es el primer sencillo… de su álbum Holy Diver") no vale
+        const first = (page?.extract ?? '').split(/\.\s/)[0];
+        const song = first.search(/(?<!\p{L})(sencillo|canción|single|song)(?!\p{L})/iu);
+        const isAlbum = first.search(kind);
+        if (song >= 0 && (isAlbum < 0 || song < isAlbum)) continue;
+        if (page && kind.test(text) && normalizeName(text).includes(artistKey)) return page.extract;
+      }
+      return null;
+    });
   }
 
   // Comprueba que una canción existe (con el nombre corregido). "listeners" es su popularidad en Deezer.
