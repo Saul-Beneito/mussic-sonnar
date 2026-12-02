@@ -1,7 +1,7 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { PreviewsService } from '../images/previews.service.js';
-import { LastfmService } from '../lastfm/lastfm.service.js';
+import { MusicService } from '../music/music.service.js';
 import { describeSound, mergeProfiles, type EnergyPreference, type SoundProfile } from '../sound/profile.js';
 import { SoundService, soundKey } from '../sound/sound.service.js';
 import { applyLearning } from '../insights/learning.js';
@@ -129,7 +129,7 @@ export class RecommendationsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly lastfm: LastfmService,
+    private readonly music: MusicService,
     private readonly previews: PreviewsService,
     private readonly sounds: SoundService,
     private readonly insights: InsightsService,
@@ -283,7 +283,7 @@ export class RecommendationsService {
       const known = new Set([...tasteArtists, ...dislikedArtists]);
 
       // 1. Fichas de las semillas (nombre corregido y etiquetas)
-      const briefs = await mapLimit(seeds, 6, async (seed) => ({ seed, brief: await this.lastfm.artistBrief(seed).catch(() => null) }));
+      const briefs = await mapLimit(seeds, 6, async (seed) => ({ seed, brief: await this.music.artistBrief(seed).catch(() => null) }));
       const seedBriefs = briefs.flatMap((b) => (b.brief ? [b.brief] : []));
       // Nombre corregido por Last.fm de los artistas de tus gustos
       briefs.forEach((b) => {
@@ -314,9 +314,9 @@ export class RecommendationsService {
         else c.links.push({ seed, match });
       };
       const [similars, genreTops, trackLists] = await Promise.all([
-        mapLimit(seedBriefs, 6, (b) => this.lastfm.similarArtists(b.name, 40).catch(() => [])),
-        mapLimit(genres, 5, (g) => this.lastfm.tagTopArtists(g, 40).catch(() => [])),
-        mapLimit(trackSeeds, 6, (t) => this.lastfm.similarTracks(t.artist, t.name, 50).catch(() => [])),
+        mapLimit(seedBriefs, 6, (b) => this.music.similarArtists(b.name, 40).catch(() => [])),
+        mapLimit(genres, 5, (g) => this.music.tagTopArtists(g, 40).catch(() => [])),
+        mapLimit(trackSeeds, 6, (t) => this.music.similarTracks(t.artist, t.name, 50).catch(() => [])),
       ]);
       similars.forEach((list, i) => list.forEach((s) => link(s.name, seedBriefs[i].name, s.match)));
       // Los artistas de canciones parecidas a las que te gustan también son candidatos
@@ -329,7 +329,7 @@ export class RecommendationsService {
       const seenKeys = new Set<string>();
       const prepareRanking = async () => {
         const disliked = dislikes.filter((d) => d.kind === 'ARTIST').slice(0, 5);
-        const lists = await mapLimit(disliked, 5, (d) => this.lastfm.similarArtists(d.name, 30).catch(() => []));
+        const lists = await mapLimit(disliked, 5, (d) => this.music.similarArtists(d.name, 30).catch(() => []));
         lists.flat().forEach((s) => near.set(lower(s.name), Math.max(near.get(lower(s.name)) ?? 0, s.match)));
         const likedKeys = new Set(allFavorites.filter((f) => f.kind === 'ARTIST').map((f) => soundKey(f.name)));
         const seen = await this.prisma.shownRecommendation.findMany({ where: { userId, firstShownAt: { lt: new Date(Date.now() - DAY_MS) } }, select: { artistKey: true } });
@@ -393,7 +393,7 @@ export class RecommendationsService {
         .forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1));
       const sortedTags = [...counts.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]);
       const neighbors = sortedTags.slice(0, 2).map(([t]) => t);
-      const neighborTops = await mapLimit(neighbors, 2, (t) => this.lastfm.tagTopArtists(t, 30).catch(() => []));
+      const neighborTops = await mapLimit(neighbors, 2, (t) => this.music.tagTopArtists(t, 30).catch(() => []));
       const neighborCands: Candidate[] = [];
       neighborTops.forEach((list, i) =>
         list.slice(0, 15).forEach((name) => {
@@ -481,7 +481,7 @@ export class RecommendationsService {
       // Después, las más escuchadas de los artistas recomendados en tu modo
       const fill: TrackRecommendation[] = [];
       const fillFrom = async (sources: Recommendation[]) => {
-        const tops = await mapLimit(sources, 6, (r) => this.lastfm.topTracks(r.name, filter ? 5 : 2).catch(() => [] as string[]));
+        const tops = await mapLimit(sources, 6, (r) => this.music.topTracks(r.name, filter ? 5 : 2).catch(() => [] as string[]));
         const found: TrackRecommendation[] = [];
         sources.forEach((r, i) =>
           tops[i].filter((name) => !trackFilter || trackFilter.track(r.name, name)).slice(0, 2).forEach((name) => {
@@ -499,7 +499,7 @@ export class RecommendationsService {
       const albumsFrom = async (list: Recommendation[]) => {
         for (let i = 0; i < list.length && albums.length < limits.albums; i += ALBUM_BATCH) {
           const batch = list.slice(i, i + ALBUM_BATCH);
-          const found = await mapLimit(batch, ALBUM_BATCH, (r) => this.lastfm.topAlbums(r.name, 2).catch(() => []));
+          const found = await mapLimit(batch, ALBUM_BATCH, (r) => this.music.topAlbums(r.name, 2).catch(() => []));
           batch.forEach((r, n) => {
             const al = found[n].find((x) => !dislikedAlbums.has(trackKey(r.name, x.name)));
             if (al && albums.length < limits.albums) albums.push({ ...al, reason: `Disco de ${r.name}, que ${firstClause(r.reason)}` });
@@ -570,8 +570,8 @@ export class RecommendationsService {
     const tags = selected.slice(0, 4).flatMap((l) => (LANGUAGE_TAGS[l] ?? []).slice(0, Math.ceil(8 / Math.min(4, selected.length))));
     const strongest = [...allowed].sort((a, b) => Math.max(0, ...b.links.map((l) => l.match)) - Math.max(0, ...a.links.map((l) => l.match))).slice(0, 8);
     const [byTag, bySimilar] = await Promise.all([
-      mapLimit(tags, 4, (t) => this.lastfm.tagArtistNames(t, 50).catch(() => [] as string[])),
-      mapLimit(strongest, 4, (c) => this.lastfm.similarArtists(c.name, 20).catch(() => [])),
+      mapLimit(tags, 4, (t) => this.music.tagArtistNames(t, 50).catch(() => [] as string[])),
+      mapLimit(strongest, 4, (c) => this.music.similarArtists(c.name, 20).catch(() => [])),
     ]);
     const extra: Candidate[] = [];
     const add = (name: string) => {
@@ -621,7 +621,7 @@ export class RecommendationsService {
     const ranked = rank(ctx.all, { ...ctx.rankOptions, mode: 'descubrimiento', limit: 400 });
     const byName = new Map(ctx.all.map((c) => [lower(c.name), c]));
     const artist = (name: string, reason: string) => ({ name, reason });
-    const topOf = async (names: string[], from: number, to: number): Promise<string[][]> => mapLimit(names, 5, (x) => this.lastfm.topTracks(x, to).then((t) => t.slice(from)).catch(() => [] as string[]));
+    const topOf = async (names: string[], from: number, to: number): Promise<string[][]> => mapLimit(names, 5, (x) => this.music.topTracks(x, to).then((t) => t.slice(from)).catch(() => [] as string[]));
 
     const jobs: (() => Promise<MoreSection | null>)[] = [];
     const job = (fn: () => Promise<MoreSection | null>) => jobs.push(fn);
@@ -649,16 +649,16 @@ export class RecommendationsService {
     // Discos de tus artistas
     job(async () => {
       const list = seeds.slice(0, 10);
-      const albums = await mapLimit(list, 5, (a) => this.lastfm.topAlbums(a, 4).catch(() => []));
+      const albums = await mapLimit(list, 5, (a) => this.music.topAlbums(a, 4).catch(() => []));
       const items = [1, 2, 0].flatMap((i) => list.flatMap((a, j) => (albums[j][i] ? [{ ...albums[j][i], artist: a, reason: `Disco de ${a}, que ya te gusta` }] : [])));
       return { id: 'discos', title: 'Discos de tus artistas', subtitle: 'Para escuchar enteros.', kind: 'ALBUM', items };
     });
     // Joyas ocultas y muy conocidos que encajan
-    job(async () => ({ id: 'joyas', title: 'Joyas ocultas', subtitle: 'Artistas muy pequeños que encajan contigo.', kind: 'ARTIST', items: ranked.filter((r) => r.listeners < 40_000).map((r) => artist(r.name, r.reason)) }));
+    job(async () => ({ id: 'joyas', title: 'Joyas ocultas', subtitle: 'Artistas muy pequeños que encajan contigo.', kind: 'ARTIST', items: ranked.filter((r) => r.listeners < 4_000).map((r) => artist(r.name, r.reason)) }));
     // Canciones parecidas a una tuya
     trackSeeds.slice(0, Math.max(1, n - 1)).forEach((t) =>
       job(async () => {
-        const similar = await this.lastfm.similarTracks(t.artist, t.name, 60).catch(() => []);
+        const similar = await this.music.similarTracks(t.artist, t.name, 60).catch(() => []);
         return { id: `radio:${t.artist}:${t.name}`, title: `La radio de «${t.name}»`, subtitle: `Canciones parecidas a la de ${t.artist}.`, kind: 'TRACK', items: similar.map((s) => ({ name: s.name, artist: s.artist, reason: `Parecida a «${t.name}»` })) };
       }),
     );
@@ -679,23 +679,23 @@ export class RecommendationsService {
     // Lo mejor de cada uno de tus géneros
     rotate(ctx.genres).slice(0, n).forEach((g) =>
       job(async () => {
-        const tracks = await this.lastfm.tagTopTracks(g, 40).catch(() => []);
-        const ok = new Set((await this.lastfm.onlyGenreArtists([...new Set(tracks.map((t) => t.artist))], g)).map(lower));
+        const tracks = await this.music.tagTopTracks(g, 40).catch(() => []);
+        const ok = new Set((await this.music.onlyGenreArtists([...new Set(tracks.map((t) => t.artist))], g)).map(lower));
         return { id: `genero:${g}`, title: `Imprescindibles de ${g}`, subtitle: 'De las más escuchadas del género.', kind: 'TRACK', items: tracks.filter((t) => ok.has(lower(t.artist))).map((t) => ({ ...t, reason: `De tu género ${g}` })) };
       }),
     );
-    job(async () => ({ id: 'grandes', title: 'Muy conocidos que quizá te faltan', subtitle: 'Nombres grandes cercanos a tus gustos.', kind: 'ARTIST', items: ranked.filter((r) => r.listeners >= 1_000_000).map((r) => artist(r.name, r.reason)) }));
+    job(async () => ({ id: 'grandes', title: 'Muy conocidos que quizá te faltan', subtitle: 'Nombres grandes cercanos a tus gustos.', kind: 'ARTIST', items: ranked.filter((r) => r.listeners >= 100_000).map((r) => artist(r.name, r.reason)) }));
     // Asomarse a géneros nuevos
     rotate(ctx.result.newGenres).slice(0, Math.max(1, n - 1)).forEach((g) =>
       job(async () => {
-        const names = await this.lastfm.tagTopArtists(g.tag, 30).catch(() => [] as string[]);
+        const names = await this.music.tagTopArtists(g.tag, 30).catch(() => [] as string[]);
         return { id: `nuevo:${g.tag}`, title: `Para asomarte a ${g.tag}`, subtitle: `${g.reason}, y todavía no está en tus gustos.`, kind: 'ARTIST', items: names.filter((x) => !ctx.seeds.some((s) => lower(s) === lower(x))).map((x) => artist(x, `De los más escuchados de ${g.tag}`)) };
       }),
     );
     // Discos de las joyas
     job(async () => {
       const list = ranked.filter((r) => r.emerging).slice(0, 14);
-      const albums = await mapLimit(list, 5, (r) => this.lastfm.topAlbums(r.name, 2).catch(() => []));
+      const albums = await mapLimit(list, 5, (r) => this.music.topAlbums(r.name, 2).catch(() => []));
       return { id: 'discos-emergentes', title: 'Discos de artistas emergentes', subtitle: 'De quienes encajan contigo y casi nadie conoce.', kind: 'ALBUM', items: list.flatMap((r, i) => (albums[i][0] ? [{ ...albums[i][0], artist: r.name, reason: `Disco de ${r.name}, que ${firstClause(r.reason)}` }] : [])) };
     });
 
@@ -769,7 +769,7 @@ export class RecommendationsService {
 
   private async enrich(cands: Candidate[]): Promise<void> {
     await mapLimit(cands, 6, async (c) => {
-      const b = await this.lastfm.artistBrief(c.name).catch(() => null);
+      const b = await this.music.artistBrief(c.name).catch(() => null);
       if (b) {
         c.listeners = b.listeners;
         c.tags = [...new Set(b.tags.map(canonicalTag))];

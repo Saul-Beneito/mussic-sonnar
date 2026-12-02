@@ -231,7 +231,7 @@ export function EnVivo({ initial, favorites, mas }: { initial: Progress; favorit
               <p className="text-xs tracking-[0.14em] text-accent-soft uppercase">{delDia.tags.map(genreLabel).join(" · ")}</p>
               <h3 className="mt-1 text-3xl font-semibold tracking-tight">{delDia.name}</h3>
               <p className="mt-1 text-sm text-foreground/80">
-                {formatCount(delDia.listeners)} oyentes · {delDia.reason}
+                {formatCount(delDia.listeners)} fans · {delDia.reason}
               </p>
             </div>
           </Link>

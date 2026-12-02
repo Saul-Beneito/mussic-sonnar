@@ -1,5 +1,5 @@
 import { BadGatewayException, Injectable } from '@nestjs/common';
-import { LastfmService, type AlbumResult } from '../lastfm/lastfm.service.js';
+import { MusicService, type AlbumResult } from '../music/music.service.js';
 import { loadConfig } from '../recommendations/config.js';
 import { mapLimit } from '../recommendations/recommendations.service.js';
 
@@ -34,22 +34,22 @@ export function pickVerified<T extends { artist: string }>(items: T[], verified:
 // Datos de la página de un género.
 @Injectable()
 export class GenresService {
-  constructor(private readonly lastfm: LastfmService) {}
+  constructor(private readonly music: MusicService) {}
 
   async genre(rawTag: string): Promise<GenrePage> {
     const tag = rawTag.toLowerCase();
     const [description, top, deep, tracks, albums] = await Promise.all([
-      this.lastfm.tagDescription(tag),
-      this.lastfm.tagArtistsPage(tag, 1, 30).catch(() => null),
+      this.music.tagDescription(tag),
+      this.music.tagArtistsPage(tag, 1, 30).catch(() => null),
       // Los puestos 151 a 200: ya no son los de siempre, y suele haber emergentes
-      this.lastfm.tagArtistsPage(tag, 4, 50).catch(() => [] as string[]),
-      this.lastfm.tagTopTracks(tag, 40).catch(() => []),
-      this.lastfm.tagTopAlbums(tag, 30).catch(() => []),
+      this.music.tagArtistsPage(tag, 4, 50).catch(() => [] as string[]),
+      this.music.tagTopTracks(tag, 40).catch(() => []),
+      this.music.tagTopAlbums(tag, 30).catch(() => []),
     ]);
     if (!top) throw new BadGatewayException('El servicio de música no responde. Prueba de nuevo en un momento.');
 
     const brief = async (names: string[]) =>
-      (await mapLimit(names, 6, (n) => this.lastfm.artistBrief(n).catch(() => null))).flatMap((b) =>
+      (await mapLimit(names, 6, (n) => this.music.artistBrief(n).catch(() => null))).flatMap((b) =>
         b ? [{ name: b.name, listeners: b.listeners }] : [],
       );
     const artists = await brief(top.slice(0, ARTISTS));
@@ -62,7 +62,7 @@ export class GenresService {
     const more: string[] = [];
     for (const page of [10, 19]) {
       if (emerging.length >= EMERGING / 2) break;
-      const names = await this.lastfm.tagArtistsPage(tag, page, 50).catch(() => [] as string[]);
+      const names = await this.music.tagArtistsPage(tag, page, 50).catch(() => [] as string[]);
       more.push(...names);
       small.push(...(await brief(names)));
       emerging = small.filter(isSmall);
@@ -74,7 +74,7 @@ export class GenresService {
 
     // En Last.fm hay canciones y discos etiquetados en broma: solo valen los de artistas comprobados
     const candidates = [...new Set([...tracks, ...albums].map((x) => x.artist))];
-    const verified = new Set([...top, ...deep, ...more, ...(await this.lastfm.onlyGenreArtists(candidates, tag))].map((n) => n.toLowerCase()));
+    const verified = new Set([...top, ...deep, ...more, ...(await this.music.onlyGenreArtists(candidates, tag))].map((n) => n.toLowerCase()));
     return {
       tag,
       description,

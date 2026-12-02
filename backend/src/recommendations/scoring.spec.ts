@@ -14,10 +14,10 @@ const cand = (name: string, listeners: number, tags: string[], links: [string, n
 const options = { emerging: 30, userGenres: new Set(['shoegaze']), profileTags: new Set(['shoegaze', 'dream pop']) };
 
 describe('discoveryScore', () => {
-  it('da más puntos cuanto menos oyentes', () => {
-    expect(discoveryScore(500)).toBe(1);
-    expect(discoveryScore(5_000_000)).toBe(0);
-    expect(discoveryScore(50_000)).toBeGreaterThan(discoveryScore(500_000));
+  it('da más puntos cuanto menos fans', () => {
+    expect(discoveryScore(50)).toBe(1);
+    expect(discoveryScore(500_000)).toBe(0);
+    expect(discoveryScore(5_000)).toBeGreaterThan(discoveryScore(50_000));
   });
 });
 
@@ -30,7 +30,7 @@ describe('isGenreTag', () => {
 
 describe('rank', () => {
   const famoso = cand('Famoso', 2_500_000, ['shoegaze'], [['Slowdive', 0.9]], ['shoegaze']);
-  const pequeno = cand('Pequeño', 20_000, ['shoegaze'], [['Slowdive', 0.6]], ['shoegaze']);
+  const pequeno = cand('Pequeño', 2_000, ['shoegaze'], [['Slowdive', 0.6]], ['shoegaze']);
   const lejano = cand('Lejano', 30_000, ['jazz', 'fusion', 'funk'], [['Slowdive', 0.12]]);
   const suelto = cand('Suelto', 10_000, ['pop']);
 
@@ -54,7 +54,7 @@ describe('rank', () => {
 
   it('explica el motivo', () => {
     const [r] = rank([pequeno], { ...options, mode: 'descubrimiento' });
-    expect(r.reason).toBe('Se parece a Slowdive, encaja con tu gusto por el shoegaze, es un artista emergente (20 mil oyentes)');
+    expect(r.reason).toBe('Se parece a Slowdive, encaja con tu gusto por el shoegaze, es un artista emergente (2 mil fans)');
     expect(r.emerging).toBe(true);
   });
 

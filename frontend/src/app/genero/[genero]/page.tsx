@@ -59,7 +59,7 @@ async function Contenido({ tag }: { tag: string }) {
               <Fragment key={a.name}>
                 <ArtistTile
                   name={a.name}
-                  subtitle={`${formatCount(a.listeners)} oyentes`}
+                  subtitle={`${formatCount(a.listeners)} fans`}
                   action={<BotonGuardar list="favorites" kind="ARTIST" name={a.name} savedId={favId("ARTIST", a.name)} loggedIn={loggedIn} size="sm" />}
                 />
                 <SugerenciasTras kind="ARTIST" name={a.name} />

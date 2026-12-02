@@ -1,5 +1,5 @@
 import { normalizeName } from '../images/artist-images.service.js';
-import type { LastfmService } from '../lastfm/lastfm.service.js';
+import type { MusicService } from '../music/music.service.js';
 import { trackKey } from './scoring.js';
 
 // "Más como esto": 3 cosas del mismo tipo para enseñar justo debajo de algo que te ha gustado.
@@ -35,7 +35,7 @@ export function pickDistinct(
 
 // `known`: artistas que la persona ya tiene en sus gustos o favoritos (no se le sugieren)
 export async function moreLike(
-  lastfm: LastfmService,
+  lastfm: MusicService,
   kind: MoreLikeKind,
   artist: string,
   name?: string,

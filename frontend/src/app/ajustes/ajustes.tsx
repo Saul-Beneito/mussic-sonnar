@@ -182,7 +182,7 @@ export function Ajustes({ user, learnFromLikes }: { user: User; learnFromLikes: 
         </form>
       </Card>
 
-      <Card title="Importar mis gustos" description="Trae lo que ya escuchas en Spotify, Apple Music, YouTube Music o Last.fm, o quita lo que importaste.">
+      <Card title="Importar mis gustos" description="Trae lo que ya escuchas en Spotify, Apple Music, YouTube Music o una lista, o quita lo que importaste.">
         <Link href="/importar" className={`inline-block ${button}`}>
           Importar o quitar
         </Link>

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { TasteSource } from '../generated/prisma/enums.js';
-import { LastfmService } from '../lastfm/lastfm.service.js';
+import { MusicService } from '../music/music.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { itemKey } from '../me/item-key.js';
 import { summarize, type ListenSummary, type ListenedTrack } from './merge.js';
@@ -14,7 +14,7 @@ export const MAX_LISTENS = 2000;
 export class ListensService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly lastfm: LastfmService,
+    private readonly music: MusicService,
   ) {}
 
   async summary(userId: string): Promise<ListenSummary> {
@@ -46,7 +46,7 @@ export class ListensService {
   }
 
   async saveLastfm(userId: string, user: string, period: string): Promise<{ saved: number }> {
-    const tracks = await this.lastfm.userTracks(user, period, MAX_LISTENS);
+    const tracks = await this.music.userTracks(user, period, MAX_LISTENS);
     if (tracks.length === 0) throw new NotFoundException('Esa cuenta no tiene canciones en ese periodo');
     return this.save(userId, 'LASTFM', tracks);
   }

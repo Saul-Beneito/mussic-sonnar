@@ -1,5 +1,5 @@
 import type { PreviewsService } from '../images/previews.service.js';
-import type { LastfmService } from '../lastfm/lastfm.service.js';
+import type { MusicService } from '../music/music.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SoundProfile } from '../sound/profile.js';
 import { soundKey, type SoundService } from '../sound/sound.service.js';
@@ -51,7 +51,7 @@ function setup(preferences: object = {}, languages: string[] = []) {
     onlyGenreArtists: async (n: string[]) => n,
     topTracks: async (name: string) => [1, 2, 3, 4, 5].map((i) => `Xqz${i} ${name}`),
     topAlbums: async (name: string) => [{ name: `Disco de ${name}`, artist: name, image: null }],
-  } as unknown as LastfmService;
+  } as unknown as MusicService;
   const sounds = {
     profiles: async (names: string[]) => ({
       profiles: new Map(names.map((n) => [soundKey(n), sound(seeds.includes(n) ? 0.6 : (Number(n.split(' ')[1]) % 10) / 10 + 0.05)])),

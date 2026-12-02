@@ -19,7 +19,7 @@ import { CurrentUser, SessionGuard } from '../auth/session.js';
 import { InsightsService } from '../insights/insights.service.js';
 import { ImportsService } from '../imports/imports.service.js';
 import { LANGUAGES } from '../language/detect.js';
-import { LastfmService } from '../lastfm/lastfm.service.js';
+import { MusicService } from '../music/music.service.js';
 import { ListensService } from '../listens/listens.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RecommendationsService } from '../recommendations/recommendations.service.js';
@@ -85,14 +85,14 @@ export class MeController {
     private readonly recommendations: RecommendationsService,
     private readonly imports: ImportsService,
     private readonly insights: InsightsService,
-    private readonly lastfm: LastfmService,
+    private readonly music: MusicService,
     private readonly listens: ListensService,
   ) {}
 
   // Se guarda a nombre del artista principal: "Kase.O, Rozalén" → Kase.O
   private async solo<T extends { kind: string; name: string; artistName?: string }>(item: T): Promise<T> {
-    if (item.kind === 'ARTIST') return { ...item, name: await this.lastfm.solo(item.name) };
-    return item.artistName && item.kind !== 'GENRE' ? { ...item, artistName: await this.lastfm.solo(item.artistName) } : item;
+    if (item.kind === 'ARTIST') return { ...item, name: await this.music.solo(item.name) };
+    return item.artistName && item.kind !== 'GENRE' ? { ...item, artistName: await this.music.solo(item.artistName) } : item;
   }
 
 
@@ -171,6 +171,13 @@ export class MeController {
   async removeImported(@CurrentUser() user: PublicUser, @Query({ schema: SourceQuery }) query: z.infer<typeof SourceQuery>) {
     const { count } = await this.prisma.taste.deleteMany({ where: { userId: user.id, source: query.source } });
     await this.listens.remove(user.id, query.source);
+    return { removed: count };
+  }
+
+  // Quita todos los gustos guardados, vengan de donde vengan. Las escuchas se quedan.
+  @Delete('tastes/all')
+  async removeAllTastes(@CurrentUser() user: PublicUser) {
+    const { count } = await this.prisma.taste.deleteMany({ where: { userId: user.id } });
     return { removed: count };
   }
 

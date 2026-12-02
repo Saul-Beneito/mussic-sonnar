@@ -71,7 +71,7 @@ export function buildFacts(a: AlbumFactsInput): string[] {
   else if (rank > 0 && rank < 5) facts.push(`Es el ${rank + 1}.º disco más escuchado de ${a.artist}.`);
 
   if (a.listeners > 0) {
-    facts.push(`Lo han escuchado ${formatCount(a.listeners)} personas, con ${formatCount(a.playcount)} reproducciones en total.`);
+    facts.push(`Tiene ${formatCount(a.listeners)} fans en Deezer.`);
   }
 
   if (a.tags.length >= 2) facts.push(`Se suele describir como ${a.tags.slice(0, 3).join(', ').toLowerCase()}.`);

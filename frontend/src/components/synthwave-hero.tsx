@@ -153,7 +153,7 @@ export function SynthwaveHero() {
               Importar mis gustos
             </Link>
             <p className="mt-2.5 max-w-[240px] text-xs leading-snug text-[#c9bfe6] [text-shadow:0_1px_8px_#07060b] sm:text-[13px]">
-              Desde Spotify, Apple Music, YouTube Music, Last.fm o una lista.
+              Desde Spotify, Apple Music, YouTube Music o una lista.
             </p>
           </div>
         </div>

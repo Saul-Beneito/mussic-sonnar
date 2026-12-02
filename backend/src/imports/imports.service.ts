@@ -1,5 +1,5 @@
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
-import { LastfmService } from '../lastfm/lastfm.service.js';
+import { MusicService } from '../music/music.service.js';
 import { mapLimit } from '../recommendations/recommendations.service.js';
 
 // Importar gustos: lo más escuchado de una cuenta de Last.fm y listas pegadas a mano.
@@ -25,10 +25,10 @@ export function splitLine(line: string): [string, string] | null {
 
 @Injectable()
 export class ImportsService {
-  constructor(private readonly lastfm: LastfmService) {}
+  constructor(private readonly music: MusicService) {}
 
   async fromLastfm(user: string, period: string): Promise<{ user: string; found: FoundItem[] }> {
-    const { artists, tracks } = await this.lastfm.userTop(user, period);
+    const { artists, tracks } = await this.music.userTop(user, period);
     if (artists.length === 0 && tracks.length === 0) throw new NotFoundException('Esa cuenta no tiene reproducciones en ese periodo');
     return {
       user,
@@ -63,12 +63,12 @@ export class ImportsService {
   }
 
   private async track(artist: string, name: string): Promise<FoundItem | null> {
-    const t = await orNull(this.lastfm.trackInfo(artist, name));
+    const t = await orNull(this.music.trackInfo(artist, name));
     return t && { kind: 'TRACK', name: t.name, artistName: t.artist, count: t.listeners };
   }
 
   private async artist(name: string): Promise<FoundItem | null> {
-    const a = (await orNull(this.lastfm.findArtist(name))) ?? (await orNull(this.lastfm.artistBrief(name)));
+    const a = (await orNull(this.music.findArtist(name))) ?? (await orNull(this.music.artistBrief(name)));
     return a && a.listeners > 0 ? { kind: 'ARTIST', name: a.name, count: a.listeners } : null;
   }
 }

@@ -1,7 +1,7 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { normalizeName } from '../images/artist-images.service.js';
 import { DeezerClient } from '../images/deezer.client.js';
-import { LastfmService } from '../lastfm/lastfm.service.js';
+import { MusicService } from '../music/music.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { soundKey } from '../sound/sound.service.js';
 import { INSTRUMENTAL, detectArtist, titleLanguage, type ArtistLanguages, type Language } from './detect.js';
@@ -57,7 +57,7 @@ export class LanguageService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly lastfm: LastfmService,
+    private readonly music: MusicService,
     private readonly deezer: DeezerClient,
   ) {}
 
@@ -139,7 +139,7 @@ export class LanguageService {
         if (!missing(err)) failed = true;
         return empty;
       });
-    const [titles, brief] = await Promise.all([safe(this.lastfm.trackTitles(name), [] as string[]), safe(this.lastfm.artistBrief(name), null)]);
+    const [titles, brief] = await Promise.all([safe(this.music.trackTitles(name), [] as string[]), safe(this.music.artistBrief(name), null)]);
     const tags = brief?.tags ?? [];
     if (titles.length >= ENOUGH_TITLES) return { titles, tags };
     const more = await this.deezerTitles(name).catch(() => {

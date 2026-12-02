@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PreviewsService } from '../images/previews.service.js';
-import { LastfmService } from '../lastfm/lastfm.service.js';
+import { MusicService } from '../music/music.service.js';
 import type { Language } from '../language/detect.js';
 import { LanguageService } from '../language/language.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -26,7 +26,7 @@ export class PlaylistsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly recommendations: RecommendationsService,
-    private readonly lastfm: LastfmService,
+    private readonly music: MusicService,
     private readonly previews: PreviewsService,
     private readonly sounds: SoundService,
     private readonly languages: LanguageService,
@@ -72,7 +72,7 @@ export class PlaylistsService {
   // Añade al final lo que no esté ya. Devuelve cuántas ha añadido.
   async add(userId: string, id: string, sent: Song[]): Promise<number> {
     await this.own(userId, id);
-    const songs = await Promise.all(sent.map(async (s) => ({ ...s, artist: await this.lastfm.solo(s.artist) })));
+    const songs = await Promise.all(sent.map(async (s) => ({ ...s, artist: await this.music.solo(s.artist) })));
     const current = await this.prisma.playlistItem.aggregate({ where: { playlistId: id }, _count: true, _max: { position: true } });
     const room = MAX_ITEMS - current._count;
     if (room <= 0) throw new BadRequestException(`Una playlist puede tener hasta ${MAX_ITEMS} canciones`);
@@ -160,9 +160,9 @@ export class PlaylistsService {
     // parecidos a los que más encajan y, si aun así faltan, se completa con lo más cercano de lo suyo
     if (artists.length < ENOUGH_ARTISTS) {
       const have = new Set(all.map((r) => soundKey(r.name)));
-      const similar = (await mapLimit(ranked.slice(0, 5), 5, (r) => this.lastfm.similarArtists(r.name, 15).catch(() => []))).flat();
+      const similar = (await mapLimit(ranked.slice(0, 5), 5, (r) => this.music.similarArtists(r.name, 15).catch(() => []))).flat();
       const more = [...new Map(similar.filter((x) => !have.has(soundKey(x.name))).map((x) => [soundKey(x.name), x.name])).values()].slice(0, 30);
-      const briefs = await mapLimit(more, 6, (n) => this.lastfm.artistBrief(n).catch(() => null));
+      const briefs = await mapLimit(more, 6, (n) => this.music.artistBrief(n).catch(() => null));
       const extra = await byFit(briefs.flatMap((b) => (b ? [b] : [])), 8000);
       const rest = [...ranked, ...extra].filter((x) => x.fit < 0.55).sort((a, b) => b.fit - a.fit).map((x) => x.name);
       artists = [...artists, ...names(extra), ...rest].slice(0, Math.max(ENOUGH_ARTISTS, Math.min(18, artists.length + names(extra).length)));
@@ -173,11 +173,11 @@ export class PlaylistsService {
 
   // Como la radio de una canción: ella, las parecidas y, si faltan, las de artistas parecidos
   private async similarTo(seed: Song, ok: (s: Song) => boolean, inLanguage: LanguageStep): Promise<Song[]> {
-    const similar = await this.lastfm.similarTracks(seed.artist, seed.name, 80).catch(() => []);
+    const similar = await this.music.similarTracks(seed.artist, seed.name, 80).catch(() => []);
     const ranked: Song[] = rankTracks([seed], [similar], { known: new Set([trackKey(seed.artist, seed.name)]), limit: 60, perArtist: 2 });
     let songs = await inLanguage(ranked.map((t) => ({ name: t.name, artist: t.artist })).filter(ok));
     if (songs.length < SIZE) {
-      const artists = (await this.lastfm.similarArtists(seed.artist, 15).catch(() => [])).map((a) => a.name);
+      const artists = (await this.music.similarArtists(seed.artist, 15).catch(() => [])).map((a) => a.name);
       songs = [...songs, ...(await inLanguage((await this.topOf(artists, 3)).filter(ok)))];
     }
     if (songs.length === 0) return [];
@@ -198,7 +198,7 @@ export class PlaylistsService {
   }
 
   private async topOf(artists: string[], each: number): Promise<Song[]> {
-    const tops = await mapLimit(artists, 6, (a) => this.lastfm.topTracks(a, each).catch(() => [] as string[]));
+    const tops = await mapLimit(artists, 6, (a) => this.music.topTracks(a, each).catch(() => [] as string[]));
     // Por turnos: la primera de cada artista, la segunda de cada artista...
     return Array.from({ length: each }, (_, i) => artists.flatMap((artist, a) => (tops[a][i] ? [{ name: tops[a][i], artist }] : []))).flat();
   }
