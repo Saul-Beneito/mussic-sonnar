@@ -12,6 +12,8 @@ interface PlayerState {
   progress: number; // 0 a 1
   missing: ReadonlySet<string>; // canciones sin fragmento
   queue: boolean; // se está escuchando una lista seguida
+  volume: number; // 0 a 1
+  muted: boolean;
 }
 
 export interface QueueItem {
@@ -19,7 +21,7 @@ export interface QueueItem {
   track: string;
 }
 
-let state: PlayerState = { key: null, status: "paused", progress: 0, missing: new Set(), queue: false };
+let state: PlayerState = { key: null, status: "paused", progress: 0, missing: new Set(), queue: false, volume: 0.8, muted: false };
 let pending: QueueItem[] = []; // lo que queda de la lista
 let audio: HTMLAudioElement | null = null;
 const listeners = new Set<() => void>();
@@ -33,6 +35,8 @@ function getAudio() {
   if (audio) return audio;
   audio = new Audio();
   audio.preload = "none";
+  audio.volume = state.volume;
+  audio.muted = state.muted;
   audio.addEventListener("playing", () => set({ status: "playing" }));
   audio.addEventListener("pause", () => set({ status: "paused" }));
   audio.addEventListener("ended", () => (state.queue ? next() : set({ status: "paused", progress: 0, key: null })));
@@ -94,11 +98,53 @@ export function stopPreview() {
   if (state.key) set({ key: null, status: "paused", progress: 0 });
 }
 
+// Volumen de los fragmentos. Se recuerda en este navegador.
+const VOLUME_KEY = "ms-volumen";
+
+export function setVolume(volume: number, muted = volume === 0) {
+  const v = Math.min(1, Math.max(0, volume));
+  set({ volume: v, muted });
+  if (audio) {
+    audio.volume = v;
+    audio.muted = muted;
+  }
+  try {
+    localStorage.setItem(VOLUME_KEY, JSON.stringify({ volume: v, muted }));
+  } catch {
+    // sin almacenamiento: vale solo para esta visita
+  }
+}
+
+export function toggleMute() {
+  // Al quitar el silencio con el volumen a 0, vuelve a un nivel que se oiga
+  if (state.muted || state.volume === 0) setVolume(state.volume === 0 ? 0.5 : state.volume, false);
+  else setVolume(state.volume, true);
+}
+
+// Se llama al montar el control (no antes, para que el servidor y el navegador pinten lo mismo)
+export function loadVolume() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(VOLUME_KEY) ?? "null") as { volume?: unknown; muted?: unknown } | null;
+    if (saved && typeof saved.volume === "number") setVolume(saved.volume, saved.muted === true);
+  } catch {
+    // nada guardado o no se puede leer
+  }
+}
+
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-const serverState: PlayerState = { key: null, status: "paused", progress: 0, missing: new Set(), queue: false };
+const serverState: PlayerState = { key: null, status: "paused", progress: 0, missing: new Set(), queue: false, volume: 0.8, muted: false };
+
+// Volumen actual, para el control de volumen
+export function useVolume(): { volume: number; muted: boolean } {
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => serverState,
+  );
+}
 
 // Qué está sonando, para marcarlo en una lista
 export function usePlaying(): { key: string | null; queue: boolean } {
