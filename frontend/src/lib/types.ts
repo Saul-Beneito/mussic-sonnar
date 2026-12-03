@@ -4,6 +4,8 @@ export interface User {
   id: string;
   email: string | null;
   name: string | null;
+  // Nombre público para los amigos (null hasta que lo elige)
+  username: string | null;
   isGuest: boolean;
   createdAt: string;
 }
@@ -214,4 +216,38 @@ export function formatCount(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(".", ",")} M`;
   if (n >= 1_000) return `${Math.round(n / 1_000)} mil`;
   return String(n);
+}
+
+// ---- Amigos ----
+// Relación con otra persona, vista desde quien pregunta
+export type Relation = "amigos" | "enviada" | "recibida" | "ninguna";
+
+export interface FriendCard {
+  username: string;
+  name: string | null;
+  since: string;
+}
+
+export interface FriendsList {
+  username: string | null;
+  friends: FriendCard[];
+  incoming: FriendCard[];
+  outgoing: FriendCard[];
+}
+
+export interface FriendItem {
+  kind: string;
+  name: string;
+  artistName: string | null;
+  // También está en mis gustos o favoritos
+  common: boolean;
+  // Mi favorito con lo mismo, para que el corazón salga lleno
+  favoriteId: string | null;
+}
+
+export interface FriendProfile {
+  user: FriendCard;
+  tastes: FriendItem[];
+  favorites: FriendItem[];
+  commonArtists: string[];
 }

@@ -433,6 +433,19 @@ Al importar se puede guardar cuántas veces se ha escuchado cada canción. Es op
 - **API:** `GET/POST/DELETE /me/listens`, `POST /me/listens/lastfm`.
 - **Todavía no** cambia las recomendaciones. **Sin comprobar:** Last.fm real (el 25/11 no había conexión) y copias de datos reales.
 
+## Amigos (2026-12-03)
+
+Buscar a amigos y ver sus gustos y lo que les gusta (página **Amigos**, en el menú).
+- **Quién:** solo cuentas registradas; los invitados ven un aviso para crear cuenta.
+- **Cómo te encuentran:** cada uno elige un nombre de usuario (`@nombre`, de 3 a 20 letras sin acentos, números, puntos o guiones bajos; único). Se busca por nombre de usuario o por nombre, **nunca por email**. Sin nombre de usuario no sales en las búsquedas ni puedes pedir amistad.
+- **Privacidad:** amistad con solicitud. Hasta que la otra persona acepta no se ve nada; aceptada, los dos ven los gustos (artistas, canciones y géneros) y los me gusta (favoritos) del otro. Las escuchas, las playlists y los "no me gusta" no se enseñan. Rechazar, cancelar o dejar de ser amigos borra la amistad. Si los dos se piden amistad, quedan como amigos.
+- **Perfil del amigo** (`/amigos/@usuario`): lo que tenéis en común (artistas en gustos o favoritos de los dos) y sus gustos y me gusta, con lo común primero y marcado. El corazón guarda en tus favoritos.
+- **Datos:** columna `username` en `users` y tabla `friendships` (migración `amigos`). Al borrar una cuenta se borran sus amistades.
+- **API:** `GET /me/friends`, `PUT /me/friends/username`, `GET /me/friends/search?q=`, `POST /me/friends/requests`, `POST /me/friends/requests/:usuario/accept`, `GET /me/friends/:usuario`, `DELETE /me/friends/:usuario`. Límites por minuto en búsqueda (60), solicitudes (30) y cambio de nombre (10); hasta 100 solicitudes sin contestar y 500 amigos.
+- **Menú:** con 7 apartados, la barra de arriba sale desde 1.024 px; por debajo (móvil y tableta), la de abajo.
+
+**Comprobado:** 168 pruebas unitarias y 16 e2e del backend (una nueva con el recorrido de amigos), 23 del frontend, y en el navegador con dos cuentas de prueba (ya borradas): buscar, aceptar, ver gustos y me gusta, guardar con el corazón, dejar de ser amigos, invitado, móvil, tableta y 1.024 px.
+
 ## Servicios y credenciales
 
 | Servicio | Para qué | Variable de entorno | Fase | Estado |

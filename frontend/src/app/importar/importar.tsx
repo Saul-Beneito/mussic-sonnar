@@ -530,7 +530,7 @@ function Revisar({
         </label>
       )}
 
-      <div className="sticky bottom-16 z-10 mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-background/95 p-4 backdrop-blur md:bottom-4">
+      <div className="sticky bottom-16 z-10 mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-background/95 p-4 backdrop-blur lg:bottom-4">
         <button type="button" disabled={busy || (selected.size === 0 && !keep) || selected.size > MAX_LINES} onClick={onSave} className={primary}>
           {busy ? "Guardando…" : selected.size === 0 && keep ? "Guardar mis escuchas" : `Añadir ${selected.size} a mis gustos`}
         </button>

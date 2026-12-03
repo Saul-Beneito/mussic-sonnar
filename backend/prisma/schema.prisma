@@ -20,6 +20,8 @@ model User {
   passwordHash   String?  @map("password_hash")
   isGuest        Boolean  @default(false) @map("is_guest")
   name           String?
+  // Nombre público para que le encuentren sus amigos (minúsculas, único). Sin él no sale en las búsquedas.
+  username       String?  @unique
   // Respuestas del test de gustos que no son artistas, canciones ni géneros (modo, emergentes, energía)
   preferences    Json?
   // Si sus favoritos cambian sus recomendaciones (se puede apagar en Ajustes)
@@ -37,6 +39,8 @@ model User {
   shown          ShownRecommendation[]
   playlists      Playlist[]
   listens        Listen[]
+  sentRequests   Friendship[] @relation("requester")
+  gotRequests    Friendship[] @relation("addressee")
 
   @@map("users")
 }
@@ -251,4 +255,22 @@ model PlaylistItem {
 
   @@unique([playlistId, key])
   @@map("playlist_items")
+}
+
+// Amistad entre dos cuentas: una la pide y la otra la acepta. Solo los amigos ven los gustos y
+// los me gusta del otro. Rechazar, cancelar o dejar de ser amigos borra la fila.
+model Friendship {
+  id          String    @id @default(uuid()) @db.Uuid
+  requesterId String    @map("requester_id") @db.Uuid
+  addresseeId String    @map("addressee_id") @db.Uuid
+  accepted    Boolean   @default(false)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  acceptedAt  DateTime? @map("accepted_at")
+
+  requester User @relation("requester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("addressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId])
+  @@map("friendships")
 }

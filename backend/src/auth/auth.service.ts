@@ -8,6 +8,8 @@ export interface PublicUser {
   id: string;
   email: string | null;
   name: string | null;
+  // Nombre público para los amigos (null hasta que lo elige)
+  username: string | null;
   isGuest: boolean;
   createdAt: Date;
 }
@@ -17,7 +19,7 @@ const RESET_MS = 60 * 60 * 1000;
 // Los invitados sin sesión válida desde hace más de esto se borran
 const GUEST_CLEANUP_MS = 45 * 24 * 60 * 60 * 1000;
 
-const publicFields = { id: true, email: true, name: true, isGuest: true, createdAt: true } as const;
+const publicFields = { id: true, email: true, name: true, username: true, isGuest: true, createdAt: true } as const;
 
 @Injectable()
 export class AuthService {
@@ -59,7 +61,7 @@ export class AuthService {
     const ok = await verifyPassword(password, found?.passwordHash ?? DUMMY_HASH);
     if (!found || !ok) throw new UnauthorizedException('Email o contraseña incorrectos');
     if (current?.isGuest && current.id !== found.id) await this.mergeGuest(current.id, found.id);
-    const user = { id: found.id, email: found.email, name: found.name, isGuest: false, createdAt: found.createdAt };
+    const user = { id: found.id, email: found.email, name: found.name, username: found.username, isGuest: false, createdAt: found.createdAt };
     return { user, token: await this.createSession(found.id) };
   }
 

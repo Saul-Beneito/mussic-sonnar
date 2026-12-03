@@ -32,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<div className="h-16 border-b border-line" />}>
           <Cabecera />
         </Suspense>
-        <div className="flex flex-1 flex-col pb-20 md:pb-0">{children}</div>
+        <div className="flex flex-1 flex-col pb-20 lg:pb-0">{children}</div>
         <Suspense>
           <DialogoPlaylist />
         </Suspense>

@@ -6,6 +6,8 @@ import { AlbumsService } from './albums/albums.service.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { SessionGuard } from './auth/session.js';
+import { FriendsController } from './friends/friends.controller.js';
+import { FriendsService } from './friends/friends.service.js';
 import { HealthController } from './health/health.controller.js';
 import { ArtistImagesService } from './images/artist-images.service.js';
 import { DeezerClient } from './images/deezer.client.js';
@@ -36,7 +38,7 @@ import { RecommendationsService } from './recommendations/recommendations.servic
     // Límite general por IP: 300 peticiones por minuto (las rutas de cuenta tienen uno más estricto)
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
   ],
-  controllers: [HealthController, AuthController, MusicController, PlaylistsController, ListensController, MeController],
-  providers: [AuthService, SessionGuard, MailService, MusicService, MusicBrainzClient, ListenBrainzClient, WikipediaClient, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, ImportsService, InsightsService, PlaylistsService, LanguageService, ListensService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [HealthController, AuthController, MusicController, PlaylistsController, ListensController, FriendsController, MeController],
+  providers: [AuthService, SessionGuard, MailService, MusicService, MusicBrainzClient, ListenBrainzClient, WikipediaClient, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, ImportsService, InsightsService, PlaylistsService, LanguageService, ListensService, FriendsService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
