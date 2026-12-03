@@ -5,6 +5,7 @@ import { Fragment, useEffect, useState } from "react";
 import { ArtistImage } from "@/components/artist-image";
 import { BotonGuardar, SAVED_EVENT, type SavedDetail } from "@/components/boton-guardar";
 import { BotonPreview } from "@/components/boton-preview";
+import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { ArtistTile, SectionTitle, inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
@@ -155,7 +156,7 @@ export function Explorador({ initialQuery, tastes, loggedIn }: { initialQuery: s
                 <Fragment key={a.name}>
                   <ArtistTile
                     name={a.name}
-                    subtitle={`${formatCount(a.listeners)} oyentes`}
+                    subtitle={`${formatCount(a.listeners)} fans`}
                     action={<BotonGuardar list="likes" kind="ARTIST" name={a.name} savedId={liked.get(keyOf("ARTIST", a.name))?.id} loggedIn={loggedIn} size="sm" />}
                   />
                   <SugerenciasTras kind="ARTIST" name={a.name} list="likes" />
@@ -179,8 +180,8 @@ export function Explorador({ initialQuery, tastes, loggedIn }: { initialQuery: s
                         {t.artist}
                       </Link>
                     </div>
-                    <span className="hidden text-sm text-muted sm:block">{formatCount(t.listeners)} oyentes</span>
                     <BotonPreview artist={t.artist} track={t.name} />
+                    <BotonAbrirEn artist={t.artist} track={t.name} />
                     <BotonGuardar
                       list="likes"
                       kind="TRACK"
@@ -236,7 +237,12 @@ function Recientes({ liked, loggedIn }: { liked: Liked[]; loggedIn: boolean }) {
               <p className="truncate font-medium">{l.name}</p>
               <p className="truncate text-sm text-muted">{l.kind === "ARTIST" ? "Artista" : l.artistName}</p>
             </Link>
-            {l.kind === "TRACK" && l.artistName && <BotonPreview artist={l.artistName} track={l.name} />}
+            {l.kind === "TRACK" && l.artistName && (
+              <>
+                <BotonPreview artist={l.artistName} track={l.name} />
+                <BotonAbrirEn artist={l.artistName} track={l.name} />
+              </>
+            )}
             <BotonGuardar list="likes" kind={l.kind} name={l.name} artistName={l.artistName} savedId={l.id} loggedIn={loggedIn} size="sm" noMeGusta={false} />
           </li>
         ))}

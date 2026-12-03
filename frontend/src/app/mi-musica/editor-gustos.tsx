@@ -23,7 +23,7 @@ const groups: { kind: TasteKind; title: string; empty: string }[] = [
 
 const kindLabel: Record<TasteKind, string> = { ARTIST: "Artista", TRACK: "Canción", GENRE: "Género" };
 
-// Gustos de referencia: se buscan en Last.fm y se guardan en tu cuenta al momento.
+// Gustos de referencia: se buscan en Deezer y se guardan en tu cuenta al momento.
 export function EditorGustos({ initial }: { initial: Taste[] }) {
   const router = useRouter();
   const [items, setItems] = useState(initial);
@@ -32,12 +32,14 @@ export function EditorGustos({ initial }: { initial: Taste[] }) {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [busyAll, setBusyAll] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
   const saved = new Set(items.map((t) => `${t.kind}|${itemKey(t.name, t.artistName)}`));
   const visible = query.trim().length < 2 ? [] : options.filter((o) => !saved.has(`${o.kind}|${itemKey(o.name, o.artistName)}`));
 
-  // Busca en Last.fm mientras escribes (espera 350 ms desde la última tecla)
+  // Busca mientras escribes (espera 350 ms desde la última tecla)
   useEffect(() => {
     const q = query.trim();
     // Con menos de 2 letras no se busca (la lista no se muestra)
@@ -96,6 +98,21 @@ export function EditorGustos({ initial }: { initial: Taste[] }) {
     } catch (err) {
       setItems((list) => [...list, t]);
       setError((err as Error).message);
+    }
+  }
+
+  async function removeAll() {
+    setBusyAll(true);
+    setError(null);
+    try {
+      await api("/me/tastes/all", { method: "DELETE" });
+      setItems([]);
+      setConfirmAll(false);
+      router.refresh();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusyAll(false);
     }
   }
 
@@ -206,6 +223,36 @@ export function EditorGustos({ initial }: { initial: Taste[] }) {
           );
         })}
       </div>
+
+      {items.length > 0 && (
+        <div className="mt-8 flex flex-wrap items-center gap-3 text-sm">
+          {confirmAll ? (
+            <>
+              <span>¿Quitar tus {items.length} gustos? Tus favoritos y tus escuchas se quedan.</span>
+              <button
+                type="button"
+                disabled={busyAll}
+                onClick={removeAll}
+                className="rounded-full border border-red-400/40 px-4 py-1.5 text-red-300 hover:bg-red-400/10 disabled:opacity-60"
+              >
+                {busyAll ? "Quitando…" : "Sí, quitar todos"}
+              </button>
+              <button
+                type="button"
+                disabled={busyAll}
+                onClick={() => setConfirmAll(false)}
+                className="rounded-full border border-line px-4 py-1.5 hover:border-accent/60 disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirmAll(true)} className="rounded-full border border-line px-4 py-1.5 text-muted hover:border-red-400/40 hover:text-red-300">
+              Quitar todos mis gustos
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

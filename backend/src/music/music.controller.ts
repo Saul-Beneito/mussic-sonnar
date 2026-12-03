@@ -14,7 +14,7 @@ import { SoundService } from '../sound/sound.service.js';
 import type { Language } from '../language/detect.js';
 import { LanguageService } from '../language/language.service.js';
 import { z } from 'zod';
-import { LastfmService } from './lastfm.service.js';
+import { MusicService } from './music.service.js';
 import { moreLike } from '../recommendations/more-like.js';
 import { trackKey } from '../recommendations/scoring.js';
 
@@ -36,7 +36,7 @@ const ImageQuery = z.object({ name: z.string().trim().min(1).max(200), size: z.e
 @Controller('music')
 export class MusicController {
   constructor(
-    private readonly lastfm: LastfmService,
+    private readonly music: MusicService,
     private readonly images: ArtistImagesService,
     private readonly albums: AlbumsService,
     private readonly previews: PreviewsService,
@@ -100,7 +100,7 @@ export class MusicController {
     }
     // Con idiomas elegidos se piden más, porque solo quedan los de esos idiomas
     const selected = user ? ((await this.prisma.user.findUnique({ where: { id: user.id }, select: { languages: true } }))?.languages as Language[] | undefined) ?? [] : [];
-    const result = await moreLike(this.lastfm, query.kind, query.artist, query.name, known, selected.length ? query.count * 3 + 6 : query.count + 3);
+    const result = await moreLike(this.music, query.kind, query.artist, query.name, known, selected.length ? query.count * 3 + 6 : query.count + 3);
     if (selected.length) {
       const names = [...(result.tracks ?? []).map((t) => t.artist), ...(result.artists ?? []).map((a) => a.name), ...(result.albums ?? []).map((a) => a.artist)];
       const filter = await this.languages.filter(selected, names, 6000);
@@ -151,13 +151,13 @@ export class MusicController {
 
   @Get('search')
   search(@Query({ schema: SearchQuery }) query: z.infer<typeof SearchQuery>) {
-    return this.lastfm.search(query.q);
+    return this.music.search(query.q);
   }
 
   // Artistas más escuchados de un género (sugerencias del test de gustos)
   @Get('genre-artists')
   genreArtists(@Query({ schema: TagQuery }) query: z.infer<typeof TagQuery>) {
-    return this.lastfm.genreArtists(query.tag);
+    return this.music.genreArtists(query.tag);
   }
 
   // Página de un género: artistas, emergentes, canciones y álbumes
@@ -177,6 +177,6 @@ export class MusicController {
 
   @Get('artist')
   artist(@Query({ schema: ArtistQuery }) query: z.infer<typeof ArtistQuery>) {
-    return this.lastfm.artist(query.name);
+    return this.music.artist(query.name);
   }
 }

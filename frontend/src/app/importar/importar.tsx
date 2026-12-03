@@ -13,7 +13,6 @@ type Source = ImportSource;
 
 const METHODS: { id: Method; title: string; text: string }[] = [
   { id: "FILE", title: "Archivo de mi música", text: "Tu copia de datos de Spotify, Apple Music o YouTube Music. Gratis y sin contraseñas." },
-  { id: "LASTFM", title: "Cuenta de Last.fm", text: "Solo con tu nombre de usuario. Lo más rápido si ya la tienes." },
   { id: "LIST", title: "Pegar una lista", text: "Escribe o pega artistas y canciones, o sube una playlist." },
 ];
 const PERIODS = [

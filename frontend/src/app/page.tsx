@@ -3,7 +3,7 @@ import { FadeIn } from "@/components/fade-in";
 import { SynthwaveHero } from "@/components/synthwave-hero";
 
 const steps = [
-  { n: "01", title: "Importa lo que escuchas", text: "Desde Spotify, Apple Music, YouTube Music, Last.fm o una lista. Sin contraseñas.", href: "/importar", cta: "Importar" },
+  { n: "01", title: "Importa lo que escuchas", text: "Desde Spotify, Apple Music, YouTube Music o una lista. Sin contraseñas.", href: "/importar", cta: "Importar" },
   { n: "02", title: "O haz el test de gustos", text: "Géneros, artistas y canciones que te gustan, sin necesidad de cuenta.", href: "/test", cta: "Hacer el test" },
   { n: "03", title: "Descubre", text: "Recomendaciones explicadas, con prioridad a artistas emergentes.", href: "/descubrir", cta: "Ver recomendaciones" },
 ];

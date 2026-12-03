@@ -1,4 +1,4 @@
-import { withoutCollabs } from './lastfm.service.js';
+import { withoutCollabs } from './music.service.js';
 
 describe('withoutCollabs', () => {
   it('quita colaboraciones cuando el artista ya sale solo', () => {

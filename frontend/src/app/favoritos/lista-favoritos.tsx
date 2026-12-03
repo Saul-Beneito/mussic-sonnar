@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { BotonGuardar } from "@/components/boton-guardar";
 import { BotonPlaylist } from "@/components/boton-playlist";
 import { BotonPreview } from "@/components/boton-preview";
+import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { CoverArt } from "@/components/cover-art";
 import { Tabs } from "@/components/tabs";
 import { ArtistTile } from "@/components/ui";
@@ -75,6 +76,7 @@ export function ListaFavoritos({ items }: { items: Favorite[] }) {
                     </Link>
                   </div>
                   <BotonPreview artist={f.artistName!} track={f.name} />
+                  <BotonAbrirEn artist={f.artistName!} track={f.name} />
                   <BotonPlaylist name={f.name} artist={f.artistName!} />
                   <BotonGuardar list="favorites" noMeGusta={false} kind="TRACK" name={f.name} artistName={f.artistName!} savedId={f.id} loggedIn size="sm" />
                 </li>

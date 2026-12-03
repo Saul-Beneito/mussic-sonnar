@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import type { User } from "@/lib/types";
 import { stopPreview } from "./boton-preview";
+import { ControlVolumen } from "./control-volumen";
 import { Logo } from "./logo";
 
 export { Logo };
@@ -84,33 +85,36 @@ export function SiteHeader({ user }: { user: User | null }) {
               );
             })}
           </nav>
-          {user?.isGuest ? (
-            <div className="flex items-center gap-2 md:justify-self-end">
-              <span className="hidden text-xs text-muted sm:inline">Invitado</span>
+          <div className="flex items-center gap-2 md:justify-self-end">
+            <ControlVolumen />
+            {user?.isGuest ? (
+              <div className="flex items-center gap-2">
+                <span className="hidden text-xs text-muted sm:inline">Invitado</span>
+                <Link
+                  href="/registro"
+                  className="rounded-full border border-accent/60 px-4 py-1.5 text-sm whitespace-nowrap text-accent-soft transition-colors hover:bg-accent/15 hover:text-foreground"
+                >
+                  Crear cuenta
+                </Link>
+              </div>
+            ) : user ? (
               <Link
-                href="/registro"
-                className="rounded-full border border-accent/60 px-4 py-1.5 text-sm text-accent-soft transition-colors hover:bg-accent/15 hover:text-foreground"
+                href="/ajustes"
+                aria-label={`Ajustes de la cuenta de ${user.name ?? user.email}`}
+                title={user.name ?? user.email ?? undefined}
+                className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-medium transition-colors ${isActive(pathname, "/ajustes") ? "border-accent text-accent-soft" : "border-line text-muted hover:border-accent/60 hover:text-foreground"}`}
               >
-                Crear cuenta
+                {initials(user)}
               </Link>
-            </div>
-          ) : user ? (
-            <Link
-              href="/ajustes"
-              aria-label={`Ajustes de la cuenta de ${user.name ?? user.email}`}
-              title={user.name ?? user.email ?? undefined}
-              className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-medium transition-colors md:justify-self-end ${isActive(pathname, "/ajustes") ? "border-accent text-accent-soft" : "border-line text-muted hover:border-accent/60 hover:text-foreground"}`}
-            >
-              {initials(user)}
-            </Link>
-          ) : (
-            <Link
-              href="/login"
-              className="rounded-full border border-accent/60 px-4 py-1.5 text-sm text-accent-soft transition-colors hover:bg-accent/15 hover:text-foreground md:justify-self-end"
-            >
-              Entrar
-            </Link>
-          )}
+            ) : (
+              <Link
+                href="/login"
+                className="rounded-full border border-accent/60 px-4 py-1.5 text-sm whitespace-nowrap text-accent-soft transition-colors hover:bg-accent/15 hover:text-foreground"
+              >
+                Entrar
+              </Link>
+            )}
+          </div>
         </div>
       </header>
 

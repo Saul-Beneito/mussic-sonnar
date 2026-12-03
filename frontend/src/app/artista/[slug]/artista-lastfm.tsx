@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BotonGuardar } from "@/components/boton-guardar";
 import { BotonPreview } from "@/components/boton-preview";
+import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { ArtistImage } from "@/components/artist-image";
 import { Portada } from "@/components/portada";
@@ -19,7 +20,7 @@ async function SonidoDelArtista({ name }: { name: string }) {
   return <PerfilSonido sound={data.sound} description={data.description} note={`Calculado con ${data.sound.tracks} canciones.`} />;
 }
 
-// Página de un artista real, con los datos de Last.fm.
+// Página de un artista real (datos de Deezer, MusicBrainz y Wikipedia).
 export async function ArtistaLastfm({ name }: { name: string }) {
   const user = await getCurrentUser();
   const [artist, favorites, tastes] = await Promise.all([
@@ -46,7 +47,7 @@ export async function ArtistaLastfm({ name }: { name: string }) {
             <p className="text-xs tracking-[0.14em] text-accent-soft uppercase">Artista</p>
             <h1 className="mt-2 text-4xl font-semibold tracking-tight sm:text-6xl">{artist.name}</h1>
             <p className="mt-2 text-foreground/80">
-              {formatCount(artist.listeners)} oyentes · {formatCount(artist.playcount)} reproducciones
+              {formatCount(artist.listeners)} fans en Deezer
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -95,8 +96,8 @@ export async function ArtistaLastfm({ name }: { name: string }) {
                 <li key={t.name} className="flex items-center gap-4 px-4 py-2.5">
                   <span className="w-5 text-sm text-muted tabular-nums">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                  <span className="hidden text-sm text-muted sm:block">{formatCount(t.listeners)}</span>
                   <BotonPreview artist={artist.name} track={t.name} />
+                  <BotonAbrirEn artist={artist.name} track={t.name} />
                   <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={artist.name} savedId={favId("TRACK", t.name, artist.name)} loggedIn={loggedIn} size="sm" />
                 </li>
                 <SugerenciasTras kind="TRACK" name={t.name} artist={artist.name} layout="list" />

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { LastfmService } from '../lastfm/lastfm.service.js';
+import { MusicService } from '../music/music.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { loadConfig } from '../recommendations/config.js';
 import { canonicalTag, listedGenres, type Mode } from '../recommendations/scoring.js';
@@ -36,7 +36,7 @@ interface Opinions {
 export class InsightsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly lastfm: LastfmService,
+    private readonly music: MusicService,
     private readonly sounds: SoundService,
   ) {}
 
@@ -138,7 +138,7 @@ export class InsightsService {
     }
     const list = [...artists.entries()].slice(0, MAX_ARTISTS);
     const [tags, { profiles }] = await Promise.all([
-      Promise.all(list.map(([, a]) => this.lastfm.artistBrief(a.name).then((b) => b.tags).catch(() => [] as string[]))),
+      Promise.all(list.map(([, a]) => this.music.artistBrief(a.name).then((b) => b.tags).catch(() => [] as string[]))),
       this.sounds.profiles(list.map(([, a]) => a.name), 2000),
     ]);
     const events = list.flatMap(([key, a], i): TasteEvent[] => {

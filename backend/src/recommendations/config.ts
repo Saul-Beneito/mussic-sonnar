@@ -13,15 +13,15 @@ const Weights = z
 
 const ConfigSchema = z.object({
   modos: z.object({ parecidos: Weights, descubrimiento: Weights, fuera: Weights }),
-  // Del criterio "musical", qué parte es el perfil de sonido (el resto, la similitud de Last.fm)
+  // Del criterio "musical", qué parte es el perfil de sonido (el resto, los artistas relacionados)
   parteSonido: share,
-  // Del criterio "descubrimiento", qué parte es no haberse recomendado antes (el resto, tener pocos oyentes)
+  // Del criterio "descubrimiento", qué parte es no haberse recomendado antes (el resto, tener pocos fans)
   parteNovedad: share,
   // Cuánto sube o baja la puntuación según la energía elegida en el test
   efectoEnergia: share,
   // Cuánto baja lo muy parecido a algo que no te gusta
   castigoNoMeGusta: share,
-  // Por debajo de estos oyentes, un artista es emergente
+  // Por debajo de estos fans en Deezer, un artista es emergente
   oyentesEmergente: z.number().int().positive(),
 });
 export type RecommendationConfig = z.infer<typeof ConfigSchema>;
@@ -36,7 +36,7 @@ export const DEFAULT_CONFIG: RecommendationConfig = {
   parteNovedad: 0.2,
   efectoEnergia: 0.3,
   castigoNoMeGusta: 0.6,
-  oyentesEmergente: 150_000,
+  oyentesEmergente: 15_000,
 };
 
 const logger = new Logger('Configuración');

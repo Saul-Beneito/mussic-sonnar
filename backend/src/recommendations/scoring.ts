@@ -78,10 +78,10 @@ export function listedGenres(tags: string[]): string[] {
   return listed.length ? listed : all;
 }
 
-// 1 000 oyentes o menos → 1; 3 millones o más → 0 (escala logarítmica)
+// 100 fans en Deezer o menos → 1; 300 000 o más → 0 (escala logarítmica)
 export function discoveryScore(listeners: number): number {
-  const l = Math.log10(Math.max(listeners, 1000));
-  return clamp(1 - (l - 3) / (Math.log10(3_000_000) - 3));
+  const l = Math.log10(Math.max(listeners, 100));
+  return clamp(1 - (l - 2) / (Math.log10(300_000) - 2));
 }
 
 export function formatListeners(n: number): string {
@@ -150,7 +150,7 @@ export function rank(candidates: Candidate[], options: RankOptions): Recommendat
       const sound = soundMatch(c.name, c.sound, seedSounds);
       const musical = musicalScore(sound?.value ?? null, c.links.length ? linked : null, config.parteSonido, (c.sound?.tracks ?? 0) >= CONFIDENT_TRACKS);
       const related = clamp(c.links.length / 3);
-      // Descubrimiento: pocos oyentes y, en parte, no haberse recomendado ya otro día
+      // Descubrimiento: pocos fans y, en parte, no haberse recomendado ya otro día
       const discovery = (1 - config.parteNovedad) * discoveryScore(c.listeners) + config.parteNovedad * (c.shown ? 0 : 1);
       const musicalWeight = musical === null ? 0 : w.musical;
       const total = w.genre + musicalWeight + w.related + w.discovery || 1;
@@ -209,7 +209,7 @@ export function rank(candidates: Candidate[], options: RankOptions): Recommendat
       if (words?.includes(' ') && words === describeSound(sound.closest.sound)) parts.push(`su sonido es ${words}, como el de ${sound.closest.name}`);
     }
     const emerging = c.listeners < config.oyentesEmergente;
-    if (emerging) parts.push(`es un artista emergente (${formatListeners(c.listeners)} oyentes)`);
+    if (emerging) parts.push(`es un artista emergente (${formatListeners(c.listeners)} fans)`);
     const text = parts.join(', ') || 'aparece cerca de tus gustos';
     return {
       name: c.name,

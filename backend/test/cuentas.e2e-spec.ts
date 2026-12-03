@@ -5,7 +5,7 @@ import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { AuthService } from './../src/auth/auth.service.js';
 import { newToken, sha256 } from './../src/auth/crypto.js';
-import { LastfmService } from './../src/lastfm/lastfm.service.js';
+import { MusicService } from './../src/music/music.service.js';
 import { MailService } from './../src/mail/mail.service.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { SoundProvider } from './../src/sound/sound-provider.js';
@@ -24,7 +24,7 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
       .overrideProvider(MailService)
       .useValue({ configured: false, sendPasswordReset: async () => undefined })
       // Sin llamadas a Last.fm
-      .overrideProvider(LastfmService)
+      .overrideProvider(MusicService)
       .useValue({ userTracks: async () => [{ name: 'Lithium', artistName: 'Nirvana', plays: 30 }], artistBrief: async () => Promise.reject(new Error('sin red en los tests')), solo: async (n: string) => (n === 'Kase.O, Rozalén' ? 'Kase.O' : n) })
       // Perfiles de sonido de mentira
       .overrideProvider(SoundProvider)
@@ -223,6 +223,9 @@ describe('Cuentas, gustos y favoritos (e2e)', () => {
     expect(del.body.removed).toBe(3);
     const left = (await request(server).get('/me/tastes').set('Cookie', cookie).expect(200)).body.items as { name: string }[];
     expect(left.map((t) => t.name)).toEqual(['Nirvana']);
+    const all = await request(server).delete('/me/tastes/all').set('Cookie', cookie).expect(200);
+    expect(all.body.removed).toBe(1);
+    expect((await request(server).get('/me/tastes').set('Cookie', cookie).expect(200)).body.items).toEqual([]);
 
     const bad = await request(server).post('/me/import/lastfm').set('Cookie', cookie).send({ user: 'https://last.fm/user/x' }).expect(400);
     expect(bad.body.message).toContain('no es válido');

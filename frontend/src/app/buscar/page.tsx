@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { BotonGuardar } from "@/components/boton-guardar";
 import { BotonPreview } from "@/components/boton-preview";
+import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { CoverArt } from "@/components/cover-art";
 import { Portada } from "@/components/portada";
@@ -69,7 +70,7 @@ async function Resultados({ searchParams }: { searchParams: PageProps<"/buscar">
               <ArtistTile
                 key={a.name}
                 name={a.name}
-                subtitle={`${formatCount(a.listeners)} oyentes`}
+                subtitle={`${formatCount(a.listeners)} fans`}
                 action={<BotonGuardar list="favorites" kind="ARTIST" name={a.name} savedId={favId("ARTIST", a.name)} loggedIn={loggedIn} size="sm" />}
               />
               <SugerenciasTras kind="ARTIST" name={a.name} />
@@ -95,8 +96,8 @@ async function Resultados({ searchParams }: { searchParams: PageProps<"/buscar">
                     {t.artist}
                   </Link>
                 </div>
-                <span className="hidden text-sm text-muted sm:block">{formatCount(t.listeners)} oyentes</span>
                 <BotonPreview artist={t.artist} track={t.name} />
+                <BotonAbrirEn artist={t.artist} track={t.name} />
                 <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={t.artist} savedId={favId("TRACK", t.name, t.artist)} loggedIn={loggedIn} size="sm" />
               </li>
               <SugerenciasTras kind="TRACK" name={t.name} artist={t.artist} layout="list" />

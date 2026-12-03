@@ -10,8 +10,9 @@ import { HealthController } from './health/health.controller.js';
 import { ArtistImagesService } from './images/artist-images.service.js';
 import { DeezerClient } from './images/deezer.client.js';
 import { PreviewsService } from './images/previews.service.js';
-import { LastfmService } from './lastfm/lastfm.service.js';
-import { MusicController } from './lastfm/music.controller.js';
+import { MusicService } from './music/music.service.js';
+import { ListenBrainzClient, MusicBrainzClient, WikipediaClient } from './music/clients.js';
+import { MusicController } from './music/music.controller.js';
 import { MailService } from './mail/mail.service.js';
 import { MeController } from './me/me.controller.js';
 import { InsightsService } from './insights/insights.service.js';
@@ -36,6 +37,6 @@ import { RecommendationsService } from './recommendations/recommendations.servic
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
   ],
   controllers: [HealthController, AuthController, MusicController, PlaylistsController, ListensController, MeController],
-  providers: [AuthService, SessionGuard, MailService, LastfmService, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, ImportsService, InsightsService, PlaylistsService, LanguageService, ListensService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [AuthService, SessionGuard, MailService, MusicService, MusicBrainzClient, ListenBrainzClient, WikipediaClient, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, ImportsService, InsightsService, PlaylistsService, LanguageService, ListensService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

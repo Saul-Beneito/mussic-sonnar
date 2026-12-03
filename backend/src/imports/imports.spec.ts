@@ -1,5 +1,5 @@
 import { BadGatewayException, NotFoundException } from '@nestjs/common';
-import type { LastfmService } from '../lastfm/lastfm.service.js';
+import type { MusicService } from '../music/music.service.js';
 import { ImportsService, splitLine } from './imports.service.js';
 import { pickSeeds } from '../recommendations/seeds.js';
 
@@ -31,7 +31,7 @@ describe('ImportsService', () => {
       if (!a) throw new NotFoundException();
       return { name: a, listeners: 5, tags: [] };
     },
-  } as unknown as LastfmService;
+  } as unknown as MusicService;
 
   it('reconoce artistas y canciones en cualquier orden, sin repetir, y dice qué no ha encontrado', async () => {
     const r = await new ImportsService(lastfm).resolve(['nirvana', 'Nirvana - Lithium', 'Lithium - Nirvana', 'm-clan', 'Simon - Garfunkel', 'rosalia', 'zzz']);
@@ -40,7 +40,7 @@ describe('ImportsService', () => {
   });
 
   it('si el servicio no responde, avisa en vez de decir que no existe', async () => {
-    const down = { findArtist: async () => Promise.reject(new BadGatewayException('no responde')), artistBrief: async () => Promise.reject(new BadGatewayException('no responde')) } as unknown as LastfmService;
+    const down = { findArtist: async () => Promise.reject(new BadGatewayException('no responde')), artistBrief: async () => Promise.reject(new BadGatewayException('no responde')) } as unknown as MusicService;
     await expect(new ImportsService(down).resolve(['Nirvana'])).rejects.toThrow('no responde');
   });
 });

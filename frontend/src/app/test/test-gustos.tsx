@@ -21,7 +21,7 @@ const MODES: { id: Mode; title: string; text: string }[] = [
 const EMERGING: { value: number; title: string; text: string }[] = [
   { value: 30, title: "Me da igual", text: "Conocidos y desconocidos por igual." },
   { value: 60, title: "Prefiero emergentes", text: "Más artistas pequeños que grandes." },
-  { value: 90, title: "Solo joyas ocultas", text: "Casi todo, artistas con pocos oyentes." },
+  { value: 90, title: "Solo joyas ocultas", text: "Casi todo, artistas con pocos fans." },
 ];
 const ENERGY: { id: Energy; title: string; text: string }[] = [
   { id: "mezcla", title: "De todo", text: "Depende del momento." },
@@ -72,7 +72,7 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
   );
 }
 
-// Buscador de Last.fm para añadir artistas o canciones que no salen en las sugerencias
+// Buscador para añadir artistas o canciones que no salen en las sugerencias
 function Buscador({ kind, onPick, exclude }: { kind: "artists" | "tracks"; onPick: (name: string, artist?: string) => void; exclude: Set<string> }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<{ name: string; artist?: string }[]>([]);
