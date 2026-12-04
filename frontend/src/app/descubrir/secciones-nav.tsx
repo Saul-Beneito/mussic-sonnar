@@ -55,7 +55,7 @@ export function SeccionesNav({ secciones }: { secciones: Seccion[] }) {
                 href={`#${s.id}`}
                 onClick={() => setActive(s.id)}
                 aria-current={on ? "true" : undefined}
-                className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-medium transition sm:gap-3 sm:py-3.5 ${
+                className={`flex flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-xs font-medium transition sm:flex-row sm:gap-3 sm:px-3 sm:py-3.5 sm:text-sm ${
                   on
                     ? "border-accent/70 bg-accent/20 text-foreground shadow-[0_0_24px_-10px] shadow-accent"
                     : "border-line bg-surface text-muted hover:border-accent/40 hover:text-foreground"
@@ -64,7 +64,7 @@ export function SeccionesNav({ secciones }: { secciones: Seccion[] }) {
                 <svg viewBox="0 0 24 24" className={`h-5 w-5 shrink-0 ${on ? "text-accent-soft" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d={ICONS[s.id]} />
                 </svg>
-                <span>{s.label}</span>
+                <span className="whitespace-nowrap">{s.label}</span>
                 {s.count !== undefined && (
                   <span className={`hidden rounded-full px-2 py-0.5 text-xs tabular-nums sm:inline ${on ? "bg-accent/30 text-accent-soft" : "bg-white/5"}`}>{s.count}</span>
                 )}
