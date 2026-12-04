@@ -76,6 +76,37 @@ También en la consola: Cloud Run → servicio → *Registros*.
 
 Para no llevarte sorpresas, pon una alerta de presupuesto en Facturación → *Presupuestos y alertas*.
 
+## Que la tarjeta no pague nada (corte automático)
+
+Montado el 2026-12-04 en el proyecto `mussic-sonnar-ed96`. La cuenta de facturación es de pago con créditos (273 € que caducan el 5 de marzo de 2027): sin esto, cuando se acaben o caduquen, Google cobraría a la tarjeta.
+
+- **Presupuesto** «Mussic Sonnar: tarjeta a 0» en toda la cuenta de facturación. Cuenta solo el gasto que **no** cubren los créditos (`INCLUDE_ALL_CREDITS`). Manda el gasto varias veces al día al tema de Pub/Sub `corte-facturacion` y un correo si pasa de 0 €.
+- **Programa** `corte-facturacion` (Cloud Run functions, código en `despliegue/corte-facturacion/`): si ese gasto pasa de 0 €, **quita la facturación** del proyecto. Google para la web, la API y la base de datos, y deja de cobrar. Su cuenta de servicio solo puede quitar la facturación de este proyecto.
+- **Límite real:** Google tarda unas horas en contar el gasto, así que entre que se acaba el crédito y el corte se podrían cobrar unos céntimos o algún euro. Para no llegar a eso, mira de vez en cuando Facturación → Créditos.
+- **Los demás proyectos** de la cuenta (prod, nonprod, development, central-logging-monitoring y My First Project) estaban vacíos y se les quitó la facturación el 2026-12-04, porque la cuenta solo deja 5 proyectos con facturación. Si alguno se vuelve a unir, el presupuesto avisará por correo, pero el corte solo apaga Mussic Sonnar.
+
+**Si salta el corte**, la web se apaga. Los datos se conservan un tiempo, pero no conviene dejarlo así semanas. Para volver a encenderla, una vez decidido cómo pagar (créditos nuevos o la tarjeta):
+
+```powershell
+gcloud billing projects link mussic-sonnar-ed96 --billing-account=01466C-BC57B0-182039
+```
+
+**Probar el corte sin cortar nada:** cambia a simulación, manda un aviso falso y mira el registro:
+
+```powershell
+gcloud run services update corte-facturacion --region europe-southwest1 --project mussic-sonnar-ed96 --update-env-vars SIMULAR=true
+```
+
+```powershell
+gcloud pubsub topics publish corte-facturacion --project mussic-sonnar-ed96 --message '{"costAmount":3.5,"currencyCode":"EUR"}'
+```
+
+```powershell
+gcloud functions logs read corte-facturacion --gen2 --region europe-southwest1 --project mussic-sonnar-ed96 --limit 5
+```
+
+Debe poner «SIMULACIÓN: se cortaría… ¿Tiene permiso? sí». Después vuelve a dejarlo activo con `--update-env-vars SIMULAR=false`.
+
 ## Detalles técnicos
 
 - **Variables de la API:** `DATABASE_URL`, `PROXY_KEY`, `LASTFM_API_KEY`, `SMTP_*` (secretos); `NODE_ENV=production`, `FRONTEND_URL` (dirección de la web, para los enlaces de los emails). El puerto lo da Cloud Run en `PORT`.
@@ -91,4 +122,8 @@ Para no llevarte sorpresas, pon una alerta de presupuesto en Facturación → *P
 
 **Comprobado con Docker (2026-12-04):** las dos imágenes se construyen con estos `Dockerfile` y funcionan con `PORT=8080` como en Cloud Run. Con una base de datos vacía, la API aplica las 12 migraciones y, al reiniciar, no repite ninguna. Funcionan el registro, los gustos, los amigos, la búsqueda real en Last.fm y Deezer y todas las páginas; los contenedores no se ejecutan como administrador y no llevan ningún `.env`. La primera vez que se calculan recomendaciones con la base de datos vacía tarda alrededor de un minuto (la página se ve enseguida con «Buscando artistas…»); después, menos de un segundo. Tamaño: API 875 MB (sin las herramientas de desarrollo; casi todo es Prisma, que hace falta para las migraciones) y web 389 MB.
 
-**Sin comprobar:** el despliegue real en Google Cloud. No se ha ejecutado el script contra Google. También falta confirmar en Cloud Run que la IP del visitante es la última de `X-Forwarded-For`. Si algo falla la primera vez, el registro de la API o de la web dirá qué es.
+**Desplegado de verdad (2026-12-04)** en el proyecto `mussic-sonnar-ed96`, región Madrid:
+- Web: https://mussic-web-1099329452852.europe-southwest1.run.app
+- API: https://mussic-api-1099329452852.europe-southwest1.run.app
+
+El script terminó sin errores a la primera (unos 25 minutos). Comprobado en la web publicada: invitado con cookie `Secure`, la web llega a la API y a la base de datos, búsqueda real en Last.fm y Deezer, y las páginas principales sin errores. También que la IP del visitante es la última de `X-Forwarded-For`: poniendo IPs falsas delante, a la décima vez se bloquea igual. Last.fm y el email (SMTP) se copiaron del `backend\.env` a Secret Manager.
