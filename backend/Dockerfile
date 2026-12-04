@@ -13,12 +13,14 @@ COPY prisma.config.ts ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
+# Fuera las herramientas de desarrollo (TypeScript, Vitest, oxlint...). Prisma se queda: está en las
+# dependencias normales porque hace falta para aplicar las migraciones al arrancar.
+RUN npm prune --omit=dev
 
 FROM node:24.21.0-bookworm-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
-# Se conservan todas las dependencias: el programa de Prisma hace falta para las migraciones al arrancar
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json /app/prisma.config.ts ./
