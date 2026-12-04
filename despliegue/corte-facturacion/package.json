@@ -1,0 +1,10 @@
+{
+  "name": "corte-facturacion",
+  "private": true,
+  "description": "Quita la facturación al proyecto cuando el gasto no cubierto por créditos pasa del límite",
+  "main": "index.js",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@google-cloud/functions-framework": "5.0.5"
+  }
+}
