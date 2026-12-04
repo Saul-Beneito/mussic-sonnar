@@ -18,6 +18,7 @@ export const navItems: { href: string; label: string; icon: string }[] = [
   { href: "/mi-musica", label: "Mi Música", icon: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0m11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0" },
   { href: "/playlists", label: "Playlists", icon: "M4 7h11M4 12h7M4 17h7M17 12v8M13 16h8" },
   { href: "/favoritos", label: "Favoritos", icon: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10" },
+  { href: "/amigos", label: "Amigos", icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.8c1.9.7 3.2 2.5 3.5 5.2" },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -61,9 +62,9 @@ export function SiteHeader({ user }: { user: User | null }) {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-line bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr]">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
           <Logo />
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Principal">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Principal">
             {navItems.map((item) => {
               const active = isActive(pathname, item.href);
               return (
@@ -71,7 +72,7 @@ export function SiteHeader({ user }: { user: User | null }) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative rounded-full px-2.5 py-2 text-sm transition-colors lg:px-4 ${active ? "text-accent-soft" : "text-muted hover:text-foreground"}`}
+                  className={`relative rounded-full px-3 py-2 text-sm whitespace-nowrap transition-colors xl:px-4 ${active ? "text-accent-soft" : "text-muted hover:text-foreground"}`}
                 >
                   {active && (
                     <motion.span
@@ -85,7 +86,7 @@ export function SiteHeader({ user }: { user: User | null }) {
               );
             })}
           </nav>
-          <div className="flex items-center gap-2 md:justify-self-end">
+          <div className="flex items-center gap-2 lg:justify-self-end">
             <ControlVolumen />
             {user?.isGuest ? (
               <div className="flex items-center gap-2">
@@ -120,10 +121,10 @@ export function SiteHeader({ user }: { user: User | null }) {
 
       {/* Barra inferior en móvil */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
         aria-label="Principal (móvil)"
       >
-        <ul className="grid grid-cols-6">
+        <ul className="grid grid-cols-7">
           {navItems.map((item) => {
             const active = isActive(pathname, item.href);
             return (

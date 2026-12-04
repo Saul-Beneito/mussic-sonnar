@@ -51,3 +51,5 @@ A `main` solo se entra con un pull request:
 3. Abrir el pull request en GitHub. Allí se repite en limpio, con una base de datos vacía y las pruebas e2e (`.github/workflows/comprobaciones.yml`).
 
 El bloqueo local está en `.githooks/pre-push` y se activa solo con `npm install`.
+
+En GitHub, `main` está protegida (desde el 2026-12-03): solo se entra con un pull request, y no se puede fusionar hasta que `Backend` y `Frontend` salgan en verde. Vale también para el administrador y no deja forzar ni borrar `main`.
