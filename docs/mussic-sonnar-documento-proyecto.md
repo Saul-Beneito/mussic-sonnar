@@ -123,7 +123,7 @@ En "Fuera de mi zona" también se buscan géneros vecinos que el usuario no tien
 
 ### Prueba de ReccoBeats (2026-11-17)
 
-Script: `scripts/prueba-reccobeats/prueba.mjs` (resultados en `resultados.json`). Sin claves.
+Script `prueba.mjs` y resultados en `resultados.json`, sin claves. Se retiraron de la carpeta el 2026-12-04; siguen en el historial de git, en `scripts/prueba-reccobeats/` del commit `f258c01`.
 
 - **Método:** ID de Spotify del artista sacado de MusicBrainz → artista en ReccoBeats con ese ID → sus canciones → características de sonido de las 10 más populares.
 - **Artistas:** 10 españoles (Alcalá Norte, Depresión Sonora, Ginebras, Cupido, Biznaga, Repion, Shego, Mujeres, Merina Gris, Hoonine) y 10 internacionales (Wednesday, Horsegirl, Wishy, Fcukers, Ekko Astral, Water From Your Eyes, Feeble Little Horse, Hotline TNT, bar italia, Freak Slug).
@@ -138,7 +138,7 @@ Lecciones para la Fase 3:
 
 #### Segunda prueba: artistas muy pequeños (2026-11-17)
 
-Script: `scripts/prueba-reccobeats/prueba-pequenos.mjs` (resultados en `resultados-pequenos.json`).
+Script `prueba-pequenos.mjs` y resultados en `resultados-pequenos.json` (también en el historial de git, commit `f258c01`).
 
 - **Muestra:** 48 grupos elegidos al azar en MusicBrainz, no en ReccoBeats, para que los que falten sean huecos reales.
   - Formados entre 2018 y 2025, 8 por país (España, México, Argentina, EE. UU., Reino Unido y Francia).
@@ -445,6 +445,14 @@ Buscar a amigos y ver sus gustos y lo que les gusta (página **Amigos**, en el m
 - **Menú:** con 7 apartados, la barra de arriba sale desde 1.024 px; por debajo (móvil y tableta), la de abajo.
 
 **Comprobado:** 168 pruebas unitarias y 16 e2e del backend (una nueva con el recorrido de amigos), 23 del frontend, y en el navegador con dos cuentas de prueba (ya borradas): buscar, aceptar, ver gustos y me gusta, guardar con el corazón, dejar de ser amigos, invitado, móvil, tableta y 1.024 px.
+
+## Despliegue en Google Cloud (2026-12-04)
+
+Preparado para Cloud Run (web y API) con Cloud SQL (PostgreSQL 17) y Secret Manager: `backend/Dockerfile`, `frontend/Dockerfile` y el script `despliegue/desplegar-google-cloud.ps1`. Guía completa en `docs/desplegar-google-cloud.md`.
+- La web lee la dirección de la API al arrancar (`/api` se reenvía en `src/proxy.ts`, ya no en `next.config.ts`) y se compila como servidor independiente (`output: "standalone"`).
+- Límites de peticiones por persona aunque todo pase por la web: la web manda la IP del visitante con una clave compartida (`PROXY_KEY`) y la API solo se fía de ella si la clave coincide.
+- La API escucha en `API_PORT` (local) o `PORT` (Cloud Run) y aplica las migraciones al arrancar.
+- **Sin comprobar:** el despliegue real (no había `gcloud` ni Docker). Sí comprobado en local, compilado como en producción.
 
 ## Servicios y credenciales
 

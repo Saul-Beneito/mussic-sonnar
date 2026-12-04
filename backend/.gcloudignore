@@ -1,0 +1,14 @@
+# Lo que `gcloud run deploy --source` no sube a Google Cloud. Nunca los .env: los secretos van en Secret Manager.
+node_modules
+dist
+.next
+coverage
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.agents
+.claude
+.windsurf
+skills-lock.json
+src/generated

@@ -1,11 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // El navegador llama a /api/... y Next lo reenvía al backend: así la cookie de sesión es del mismo
-  // origen que la web (localhost:3000) y no hace falta CORS.
-  async rewrites() {
-    return [{ source: "/api/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/:path*` }];
-  },
+  // Servidor independiente para la imagen de Docker (Google Cloud Run). /api se reenvía al backend en src/proxy.ts.
+  output: "standalone",
   // Las páginas de género estaban en /explorar/<género>
   async redirects() {
     return [{ source: "/explorar/:genero", destination: "/genero/:genero", permanent: false }];
