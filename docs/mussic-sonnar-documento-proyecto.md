@@ -123,7 +123,7 @@ En "Fuera de mi zona" también se buscan géneros vecinos que el usuario no tien
 
 ### Prueba de ReccoBeats (2026-11-17)
 
-Script: `scripts/prueba-reccobeats/prueba.mjs` (resultados en `resultados.json`). Sin claves.
+Script `prueba.mjs` y resultados en `resultados.json`, sin claves. Se retiraron de la carpeta el 2026-12-04; siguen en el historial de git, en `scripts/prueba-reccobeats/` del commit `f258c01`.
 
 - **Método:** ID de Spotify del artista sacado de MusicBrainz → artista en ReccoBeats con ese ID → sus canciones → características de sonido de las 10 más populares.
 - **Artistas:** 10 españoles (Alcalá Norte, Depresión Sonora, Ginebras, Cupido, Biznaga, Repion, Shego, Mujeres, Merina Gris, Hoonine) y 10 internacionales (Wednesday, Horsegirl, Wishy, Fcukers, Ekko Astral, Water From Your Eyes, Feeble Little Horse, Hotline TNT, bar italia, Freak Slug).
@@ -138,7 +138,7 @@ Lecciones para la Fase 3:
 
 #### Segunda prueba: artistas muy pequeños (2026-11-17)
 
-Script: `scripts/prueba-reccobeats/prueba-pequenos.mjs` (resultados en `resultados-pequenos.json`).
+Script `prueba-pequenos.mjs` y resultados en `resultados-pequenos.json` (también en el historial de git, commit `f258c01`).
 
 - **Muestra:** 48 grupos elegidos al azar en MusicBrainz, no en ReccoBeats, para que los que falten sean huecos reales.
   - Formados entre 2018 y 2025, 8 por país (España, México, Argentina, EE. UU., Reino Unido y Francia).
