@@ -53,3 +53,7 @@ A `main` solo se entra con un pull request:
 El bloqueo local está en `.githooks/pre-push` y se activa solo con `npm install`.
 
 En GitHub, `main` está protegida (desde el 2026-12-03): solo se entra con un pull request, y no se puede fusionar hasta que `Backend` y `Frontend` salgan en verde. Vale también para el administrador y no deja forzar ni borrar `main`.
+
+## Publicar en internet (Google Cloud)
+
+Con el script `despliegue/desplegar-google-cloud.ps1`: crea la base de datos, guarda las claves y publica la API y la web en Cloud Run. Pasos, costes y detalles en [docs/desplegar-google-cloud.md](docs/desplegar-google-cloud.md).

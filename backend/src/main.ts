@@ -16,6 +16,7 @@ async function bootstrap() {
     origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
     credentials: true,
   });
-  await app.listen(process.env.API_PORT ?? 4000);
+  // En local manda API_PORT (del .env: otras herramientas ponen PORT para la web); en Google Cloud Run, PORT
+  await app.listen(process.env.API_PORT ?? process.env.PORT ?? 4000);
 }
 await bootstrap();

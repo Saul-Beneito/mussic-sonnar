@@ -1,14 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { API_URL, withClientIp } from "@/lib/backend";
 
+// /api/... se reenvía al backend: así la cookie de sesión es del mismo origen que la web y no hace
+// falta CORS. Se hace aquí y no en next.config porque allí la dirección del backend se fija al compilar.
+//
 // Usuario invitado automático: si alguien abre una página sin cookie de sesión, se le crea una
 // cuenta de invitado en el backend antes de pintar la página, para que desde la primera visita
 // pueda hacer el test, guardar gustos y ver recomendaciones sin registrarse.
 
-const API_URL = process.env.API_URL ?? "http://localhost:4000";
 const COOKIE = "ms_session";
 const BOTS = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget/i;
 
+function toBackend(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const target = new URL(pathname.slice("/api".length) + search, API_URL);
+  const headers = withClientIp(new Headers(request.headers), request.headers);
+  return NextResponse.rewrite(target, { request: { headers } });
+}
+
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api/")) return toBackend(request);
   if (request.cookies.has(COOKIE)) return NextResponse.next();
   // No se crean invitados para precargas de enlaces ni para robots
   const h = request.headers;
@@ -18,7 +29,7 @@ export async function proxy(request: NextRequest) {
 
   let token: string | undefined;
   try {
-    const res = await fetch(`${API_URL}/auth/guest`, { method: "POST", signal: AbortSignal.timeout(3000) });
+    const res = await fetch(`${API_URL}/auth/guest`, { method: "POST", headers: withClientIp(new Headers(), h), signal: AbortSignal.timeout(3000) });
     token = res.headers
       .getSetCookie()
       .find((c) => c.startsWith(`${COOKIE}=`))
@@ -45,6 +56,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Solo páginas: ni /api, ni archivos de Next, ni imágenes u otros archivos con extensión
-  matcher: ["/((?!api|_next/static|_next/image|.*\\..*).*)"],
+  // /api (al backend) y las páginas: ni archivos de Next, ni imágenes u otros archivos con extensión
+  matcher: ["/api/:path*", "/((?!api|_next/static|_next/image|.*\\..*).*)"],
 };

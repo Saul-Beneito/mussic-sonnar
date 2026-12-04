@@ -1,17 +1,19 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { API_URL, withClientIp } from "./backend";
 import type { Favorite, Taste, User, ListenSummary } from "./types";
 
 // Llamadas al backend desde componentes de servidor. Reenvían la cookie de sesión del navegador.
 // Se usan dentro de <Suspense>, porque leer cookies hace la página dinámica.
 
-const API_URL = process.env.API_URL ?? "http://localhost:4000";
 
 // `timeoutMs`: cuánto esperar al backend (las recomendaciones pueden tardar más la primera vez)
 export async function apiGet<T>(path: string, timeoutMs = 15000): Promise<T | null> {
   const cookieHeader = (await cookies()).toString();
+  const sent = withClientIp(new Headers(), await headers());
+  if (cookieHeader) sent.set("cookie", cookieHeader);
   try {
     const res = await fetch(`${API_URL}${path}`, {
-      headers: cookieHeader ? { cookie: cookieHeader } : {},
+      headers: sent,
       cache: "no-store",
       signal: AbortSignal.timeout(timeoutMs),
     });

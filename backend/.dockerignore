@@ -1,0 +1,17 @@
+# Lo que no entra en la imagen de Docker. Nunca los .env: los secretos van en Secret Manager.
+node_modules
+dist
+.next
+coverage
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.agents
+.claude
+.windsurf
+skills-lock.json
+src/generated
+Dockerfile
+.dockerignore
+.gcloudignore

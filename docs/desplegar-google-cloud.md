@@ -1,0 +1,92 @@
+# Desplegar Mussic Sonnar en Google Cloud
+
+Así queda montado:
+
+| Pieza | Servicio de Google Cloud | Nombre |
+|---|---|---|
+| Web (Next.js) | Cloud Run | `mussic-web` |
+| API (NestJS) | Cloud Run | `mussic-api` |
+| Base de datos (PostgreSQL 17) | Cloud SQL | `mussic-db` |
+| Claves (base de datos, Last.fm, email) | Secret Manager | `mussic-*` |
+
+El navegador solo habla con la web. La web reenvía `/api/...` a la API, y la API es la única que entra en la base de datos. Las imágenes las construye Google con los `Dockerfile` de `backend/` y `frontend/`, así que no hace falta instalar Docker.
+
+## Lo que necesitas
+
+1. Una cuenta de Google Cloud con un **proyecto** y una **cuenta de facturación** asociada. Las cuentas nuevas tienen crédito gratuito.
+2. **Google Cloud CLI** (`gcloud`) instalado en Windows: https://cloud.google.com/sdk/docs/install
+3. Haber iniciado sesión. En PowerShell:
+
+   ```powershell
+   gcloud auth login
+   ```
+
+4. El `backend\.env` de este ordenador con `LASTFM_API_KEY` (y `SMTP_USER` y `SMTP_PASSWORD` si quieres emails de recuperación). El script los copia a Secret Manager; el `.env` nunca se sube.
+
+## Desplegar
+
+Desde la carpeta del proyecto, con el ID de tu proyecto de Google Cloud (lo ves arriba en la consola, por ejemplo `mussic-sonnar-123456`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File despliegue\desplegar-google-cloud.ps1 -Proyecto TU-PROYECTO
+```
+
+La primera vez tarda unos 25 minutos: 10 en crear la base de datos y unos 5-10 en cada imagen. Al terminar escribe la dirección de la web, del tipo `https://mussic-web-123456789.europe-southwest1.run.app`.
+
+Qué hace, en orden:
+1. Activa los servicios de Google Cloud que hacen falta.
+2. Crea la base de datos (PostgreSQL 17, la máquina más pequeña, copia de seguridad diaria a las 03:00) con un usuario y una contraseña aleatoria que solo se guarda en Secret Manager.
+3. Guarda las claves en Secret Manager: la de la base de datos, una clave interna entre la web y la API, y las de Last.fm y el email copiadas de tu `backend\.env`.
+4. Crea una cuenta de servicio `mussic-run` que solo puede leer esas claves y conectarse a la base de datos.
+5. Construye y publica la API. Al arrancar aplica sola las migraciones de la base de datos.
+6. Construye y publica la web, y comprueba que la API responde y llega a la base de datos.
+
+**Región:** por defecto Madrid (`europe-southwest1`). Para otra: `-Region europe-west1`.
+
+## Subir una versión nueva
+
+Fusiona el pull request en `main`, haz `git pull` y vuelve a ejecutar el mismo comando. Lo que ya existe se reutiliza: la base de datos y sus datos no se tocan, y las migraciones nuevas se aplican solas.
+
+## Tu propio dominio
+
+1. En la consola de Google Cloud: Cloud Run → `mussic-web` → *Administrar dominios personalizados* → añade el dominio y crea en tu proveedor los registros DNS que te indique. El certificado HTTPS lo pone Google.
+2. Vuelve a ejecutar el script con el dominio, para que los emails de recuperación lleven bien el enlace:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File despliegue\desplegar-google-cloud.ps1 -Proyecto TU-PROYECTO -Dominio https://www.tudominio.com
+   ```
+
+## Ver qué pasa
+
+```powershell
+gcloud run services logs read mussic-api --region europe-southwest1 --limit 50
+```
+
+```powershell
+gcloud run services logs read mussic-web --region europe-southwest1 --limit 50
+```
+
+También en la consola: Cloud Run → servicio → *Registros*.
+
+## Cuánto cuesta (aproximado)
+
+- **Cloud SQL** (`db-f1-micro`, 10 GB): unos 10-12 € al mes. Es lo único que se paga aunque no entre nadie.
+- **Cloud Run**: con pocas visitas entra en la capa gratuita. Se apaga cuando no hay visitas (`--min-instances 0`), así que la primera visita tras un rato tarda unos segundos más. Para quitar esa espera, pon `--min-instances 1` en el script (unos 10-15 € más al mes por servicio).
+- **Secret Manager y Cloud Build**: céntimos.
+
+Para no llevarte sorpresas, pon una alerta de presupuesto en Facturación → *Presupuestos y alertas*.
+
+## Detalles técnicos
+
+- **Variables de la API:** `DATABASE_URL`, `PROXY_KEY`, `LASTFM_API_KEY`, `SMTP_*` (secretos); `NODE_ENV=production`, `FRONTEND_URL` (dirección de la web, para los enlaces de los emails). El puerto lo da Cloud Run en `PORT`.
+- **Variables de la web:** `API_URL` (dirección de la API) y `PROXY_KEY`. Se leen al arrancar, no al compilar, así que la misma imagen vale para cualquier dirección.
+- **Límites de peticiones por persona:** en la nube todo llega a la API desde la web, así que la web le pasa la IP de cada visitante (la última de `X-Forwarded-For`, que es la que pone Google) junto con `PROXY_KEY`. La API solo se fía de esa IP si la clave coincide (`backend/src/common/client-ip.ts`). Así los 10 intentos de inicio de sesión por minuto son de cada persona y no de todos juntos.
+- **Cookies:** con `NODE_ENV=production` la cookie de sesión lleva `Secure`, que exige HTTPS. Cloud Run siempre usa HTTPS.
+- **Una sola instancia de la API** (`--max-instances 1`): el progreso de las recomendaciones se guarda en memoria y con varias instancias podría perderse entre peticiones. Una instancia aguanta muchas personas a la vez (80 peticiones simultáneas).
+- **Base de datos:** la API se conecta por el socket de Cloud SQL (`?host=/cloudsql/...`), sin abrir la base de datos a internet.
+
+## Comprobado y sin comprobar
+
+**Comprobado en este ordenador (2026-12-04):** la web y la API compiladas como en producción, en otros puertos y con la dirección de la API dada al arrancar. La web llega a la API y a la base de datos; el invitado se crea con cookie `Secure`; el reenvío de `/api` funciona con datos y cookies. Los límites van por persona: a la décima vez se bloquea esa IP y no las demás, y no se pueden engañar ni inventando la IP ni llamando directamente a la API sin la clave.
+
+**Sin comprobar:** el despliegue real en Google Cloud. No había `gcloud` ni Docker en este ordenador, así que no se han construido los `Dockerfile` ni ejecutado el script contra Google. También falta confirmar en Cloud Run que la IP del visitante es la última de `X-Forwarded-For`. Si algo falla la primera vez, el registro de la API o de la web dirá qué es.

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { API_URL } from "@/lib/backend";
 
 // Página provisional de la Fase 0: comprueba que el frontend llega al backend y el backend a la base de datos.
 // Desde la Fase 1 vive en /estado (el Inicio es la página del mockup).
@@ -8,9 +9,8 @@ type Estado = "ok" | "error";
 
 async function comprobarBackend(): Promise<{ backend: Estado; database: Estado }> {
   await connection(); // se evalúa en cada petición, no al compilar
-  const apiUrl = process.env.API_URL ?? "http://localhost:4000";
   try {
-    const res = await fetch(`${apiUrl}/health`, { signal: AbortSignal.timeout(3000) });
+    const res = await fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(3000) });
     const data = (await res.json()) as { database?: Estado };
     return { backend: "ok", database: data.database === "ok" ? "ok" : "error" };
   } catch {

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { clientTracker } from './common/client-ip.js';
 import { AlbumsService } from './albums/albums.service.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
@@ -36,7 +37,7 @@ import { RecommendationsService } from './recommendations/recommendations.servic
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     // Límite general por IP: 300 peticiones por minuto (las rutas de cuenta tienen uno más estricto)
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 300 }], getTracker: (req) => clientTracker(req as never) }),
   ],
   controllers: [HealthController, AuthController, MusicController, PlaylistsController, ListensController, FriendsController, MeController],
   providers: [AuthService, SessionGuard, MailService, MusicService, MusicBrainzClient, ListenBrainzClient, WikipediaClient, RecommendationsService, ArtistImagesService, AlbumsService, DeezerClient, PreviewsService, SoundService, GenresService, ImportsService, InsightsService, PlaylistsService, LanguageService, ListensService, FriendsService, { provide: SoundProvider, useClass: ReccoBeatsProvider }, { provide: APP_GUARD, useClass: ThrottlerGuard }],
