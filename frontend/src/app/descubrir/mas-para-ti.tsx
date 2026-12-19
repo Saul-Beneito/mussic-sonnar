@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ArtistImage } from "@/components/artist-image";
 import { BotonGuardar } from "@/components/boton-guardar";
 import { BotonPreview } from "@/components/boton-preview";
@@ -7,24 +9,79 @@ import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { Portada } from "@/components/portada";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { ArtistTile } from "@/components/ui";
-import { apiGet } from "@/lib/api-server";
+import { api } from "@/lib/api-client";
 import { genreLabel } from "@/lib/genres";
-import { albumHref, artistHref, type MoreResult, type MoreSection } from "@/lib/types";
+import { albumHref, artistHref, type Level, type MoreProgress, type MoreSection } from "@/lib/types";
+
+const MAX_FAILS = 4;
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Secciones extra y variadas. Cuantos más datos hay de la persona, más salen.
-export async function MasParaTi({ favIds }: { favIds: Record<string, string> }) {
-  const data = await apiGet<MoreResult>("/me/recommendations/more", 90000);
-  if (!data) return <p className="mt-16 text-sm text-muted">No se han podido cargar más recomendaciones ahora mismo. Recarga la página en un momento.</p>;
+// Se van enseñando según están listas; las nuevas salen debajo.
+export function MasParaTi({ favIds }: { favIds: Record<string, string> }) {
+  const [data, setData] = useState<MoreProgress | null>(null);
+  const [failed, setFailed] = useState(false);
+  const sections = data?.sections ?? [];
+  const live = !failed && !data?.done;
+
+  useEffect(() => {
+    if (failed) return;
+    let stop = false;
+    void (async () => {
+      let query = "";
+      for (let fails = 0; !stop; ) {
+        try {
+          const p = await api<MoreProgress>(`/me/recommendations/more/progress${query}`);
+          if (stop) return;
+          fails = 0;
+          query = `?job=${p.job}&since=${p.version}`;
+          setData(p);
+          if (p.done) return;
+          await pause(300);
+        } catch {
+          if (++fails >= MAX_FAILS) {
+            if (!stop) setFailed(true);
+            return;
+          }
+          await pause(1500 * fails);
+        }
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [failed]);
+
   return (
     <div className="space-y-14">
-      <Nivel level={data.level} count={data.sections.length} />
-      {data.sections.map((s) => (
-        <section key={s.id}>
+      {data && <Nivel level={data.level} count={live ? 0 : sections.length} />}
+      {sections.map((s) => (
+        <section key={s.id} className="animate-fade-up">
           <h3 className="text-xl font-semibold tracking-tight first-letter:uppercase">{titulo(s)}</h3>
           <p className="mt-1 mb-5 text-sm text-muted">{s.subtitle}</p>
           <Contenido section={s} favIds={favIds} />
         </section>
       ))}
+      {live && (
+        <div>
+          <p role="status" className="mb-6 text-sm text-muted">
+            {sections.length === 0 ? "Preparando más secciones para ti…" : "Buscando más secciones…"}
+          </p>
+          <div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="aspect-[4/3] animate-pulse rounded-2xl bg-surface" />
+            ))}
+          </div>
+        </div>
+      )}
+      {failed && (
+        <div role="alert" className="rounded-2xl border border-line bg-surface p-6">
+          <p>{sections.length === 0 ? "No se han podido cargar más recomendaciones ahora mismo." : "No se han podido cargar las secciones que faltan."}</p>
+          <button type="button" onClick={() => setFailed(false)} className="mt-4 rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:bg-accent-strong">
+            Probar de nuevo
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -103,7 +160,7 @@ function Contenido({ section, favIds }: { section: MoreSection; favIds: Record<s
 }
 
 // Cuánto sabe la web de ti y qué falta para el siguiente nivel
-function Nivel({ level, count }: { level: MoreResult["level"]; count: number }) {
+function Nivel({ level, count }: { level: Level; count: number }) {
   const share = level.next === null ? 1 : (level.points - level.from) / (level.next - level.from);
   return (
     <div className="rounded-2xl border border-accent/40 bg-accent/[0.07] p-5 sm:p-6">

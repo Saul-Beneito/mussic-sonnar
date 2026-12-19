@@ -56,11 +56,16 @@ export function arrange(sections: MoreSection[], shown: { artists: string[]; tra
     ready.push({ ...s, items: fresh } as MoreSection);
   }
 
-  const out: MoreSection[] = [];
-  const queue = [...ready];
-  const type = (s: MoreSection) => s.id.split(':')[0];
+  return balance(ready).slice(0, limit);
+}
+
+// Orden con variedad: primero una de cada clase y alternando tipos
+export function balance<T extends { id: string; kind: MoreSection['kind'] }>(sections: T[]): T[] {
+  const out: T[] = [];
+  const queue = [...sections];
+  const type = (s: T) => s.id.split(':')[0];
   const used = new Map<string, number>();
-  while (queue.length && out.length < limit) {
+  while (queue.length) {
     const last = out.at(-1)?.kind;
     const least = Math.min(...queue.map((s) => used.get(type(s)) ?? 0));
     const fewest = queue.filter((s) => (used.get(type(s)) ?? 0) === least);

@@ -76,17 +76,17 @@ export class ReccoBeatsProvider extends SoundProvider {
   // ISRC de los discos de sus canciones más escuchadas, y los títulos de estas
   private async deezerTracks(name: string): Promise<{ isrcs: string[]; titles: string[] }> {
     const target = normalizeName(name);
-    const search = await this.deezer.get<{ data?: { id: number; name: string; nb_fan?: number }[] }>('/search/artist', { q: name, limit: '5' });
+    const search = await this.deezer.get<{ data?: { id: number; name: string; nb_fan?: number }[] }>('/search/artist', { q: name, limit: '5' }, true);
     const artist = (search.data ?? [])
       .filter((a) => normalizeName(a.name) === target)
       .sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0))[0];
     if (!artist) return { isrcs: [], titles: [] };
-    const top = (await this.deezer.get<{ data?: DzTrack[] }>(`/artist/${artist.id}/top`, { limit: '10' })).data ?? [];
+    const top = (await this.deezer.get<{ data?: DzTrack[] }>(`/artist/${artist.id}/top`, { limit: '10' }, true)).data ?? [];
     const topIds = new Set(top.map((t) => t.id));
     const albums = [...new Set(top.flatMap((t) => (t.album ? [t.album.id] : [])))].slice(0, MAX_ALBUMS);
     const all: DzTrack[] = [];
     for (const id of albums) {
-      const r = await this.deezer.get<{ data?: DzTrack[] }>(`/album/${id}/tracks`, { limit: '50' });
+      const r = await this.deezer.get<{ data?: DzTrack[] }>(`/album/${id}/tracks`, { limit: '50' }, true);
       const own = (r.data ?? []).filter((t) => topIds.has(t.id) || t.artist?.id === artist.id);
       all.push(...own.sort((a, b) => Number(topIds.has(b.id)) - Number(topIds.has(a.id))).slice(0, PER_ALBUM));
     }

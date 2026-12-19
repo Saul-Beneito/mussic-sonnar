@@ -19,6 +19,10 @@ export interface TestAnswers {
 
 const KEY = "mussic-test-v1";
 
+// Lo máximo que se puede guardar en el perfil (MAX_TASTES en el backend)
+export const MAX_GUSTOS = 300;
+export const countAnswers = (a: TestAnswers) => a.genres.length + a.artists.length + a.tracks.length;
+
 export const emptyAnswers: TestAnswers = { genres: [], artists: [], tracks: [], mode: null, emerging: null, energy: null, languages: [], finished: false };
 
 export function loadAnswers(): TestAnswers | null {
