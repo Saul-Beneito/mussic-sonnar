@@ -25,5 +25,6 @@ describe('llevar una playlist a otro servicio', () => {
   it('nombre de archivo válido', () => {
     expect(fileName('Para hoy · 24/11: "mezcla"?')).toBe('Para hoy · 24 11 mezcla.csv');
     expect(fileName('///')).toBe('playlist.csv');
+    expect(fileName('Mía', 'txt')).toBe('Mía.txt');
   });
 });

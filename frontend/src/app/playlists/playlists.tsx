@@ -81,20 +81,37 @@ export function Playlists({ items }: { items: PlaylistSummary[] }) {
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {items.map((p) => (
-              <li key={p.id}>
-                <Link href={`/playlists/${p.id}`} className="group block overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-accent/60">
+              <li key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-accent/60">
+                <Link href={`/playlists/${p.id}`} className="block">
                   <Mosaico artists={p.artists} seed={p.id} />
-                  <div className="p-4">
+                  <div className="px-4 pt-4 pb-3">
                     <h3 className="truncate font-semibold">{p.name}</h3>
                     <p className="mt-0.5 text-sm text-muted">{p.count === 1 ? "1 canción" : `${p.count} canciones`}</p>
                   </div>
                 </Link>
+                {p.count > 0 && (
+                  <Link
+                    href={`/playlists/${p.id}?exportar=1`}
+                    aria-label={`Exportar «${p.name}»`}
+                    className="mx-4 mb-4 flex items-center justify-center gap-2 rounded-full border border-line px-4 py-2 text-sm transition hover:border-accent/60 hover:bg-accent/[0.07]"
+                  >
+                    <IconoExportar /> Exportar
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
         )}
       </section>
     </>
+  );
+}
+
+export function IconoExportar() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+    </svg>
   );
 }
 
