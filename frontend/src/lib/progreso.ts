@@ -1,11 +1,11 @@
 import { MODES, type Mode, type Progress, type RecommendationsResult } from "./types";
 
-// Las recomendaciones llegan por partes. Lo que ya se ve no se mueve: solo se añade debajo.
+// Las recomendaciones llegan por partes. Se enseñan siempre de más a menos afinidad: lo nuevo entra en su sitio.
 
 const artistKey = (a: { name: string }) => a.name.toLowerCase();
 const itemKeyOf = (t: { artist: string; name: string }) => `${t.artist}|${t.name}`.toLowerCase();
 
-// Lo enseñado en su sitio (con los datos nuevos si los hay) y después lo que falte, hasta el total de la lista nueva
+// Lo enseñado primero (con los datos nuevos si los hay) y después lo que falte, hasta el total de la lista nueva
 export function append<T>(shown: T[], incoming: T[], key: (x: T) => string): T[] {
   const fresh = new Map(incoming.map((x) => [key(x), x]));
   const seen = new Set(shown.map(key));
@@ -13,13 +13,28 @@ export function append<T>(shown: T[], incoming: T[], key: (x: T) => string): T[]
   return [...kept, ...incoming.filter((x) => !seen.has(key(x)))].slice(0, Math.max(shown.length, incoming.length));
 }
 
-export function mergeResult(shown: RecommendationsResult, next: RecommendationsResult): RecommendationsResult {
+const byScore = (a: { score: number }, b: { score: number }) => b.score - a.score;
+
+// De más a menos afinidad. Los discos no tienen la suya: va la del artista.
+export function sortResult(r: RecommendationsResult): RecommendationsResult {
+  const artists = new Map<string, number>();
+  for (const a of [...MODES.flatMap((m) => r.modes[m]), ...r.modes[r.defaultMode]]) artists.set(artistKey(a), a.score);
+  const album = (x: { artist: string }) => artists.get(x.artist.toLowerCase()) ?? 0;
   return {
+    ...r,
+    modes: Object.fromEntries(MODES.map((m) => [m, [...r.modes[m]].sort(byScore)])) as RecommendationsResult["modes"],
+    tracks: [...r.tracks].sort(byScore),
+    albums: [...r.albums].sort((a, b) => album(b) - album(a)),
+  };
+}
+
+export function mergeResult(shown: RecommendationsResult, next: RecommendationsResult): RecommendationsResult {
+  return sortResult({
     ...next,
     modes: Object.fromEntries(MODES.map((m) => [m, append(shown.modes[m], next.modes[m], artistKey)])) as Record<Mode, RecommendationsResult["modes"][Mode]>,
     tracks: append(shown.tracks, next.tracks, itemKeyOf),
     albums: append(shown.albums, next.albums, itemKeyOf),
-  };
+  });
 }
 
 export interface LiveState {
@@ -32,14 +47,14 @@ export interface LiveState {
   hold: boolean;
 }
 
-export const initialState = (p: Progress): LiveState => ({ job: p.job, version: p.version, done: p.done, stage: p.stage, data: p.result, hold: false });
+export const initialState = (p: Progress): LiveState => ({ job: p.job, version: p.version, done: p.done, stage: p.stage, data: sortResult(p.result), hold: false });
 
 // Lo que contesta el servidor al preguntar
 export function advance(state: LiveState, p: Progress): LiveState {
   const same = p.job === state.job;
   if (state.hold) return p.done ? initialState(p) : { ...state, job: p.job, version: p.version, done: false };
   // Han cambiado los gustos a mitad: lo anterior ya no vale
-  const data = same ? mergeResult(state.data, p.result) : p.result;
+  const data = same ? mergeResult(state.data, p.result) : sortResult(p.result);
   return { job: p.job, version: p.version, done: p.done, stage: p.stage, data, hold: false };
 }
 
