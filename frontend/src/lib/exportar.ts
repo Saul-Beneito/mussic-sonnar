@@ -36,7 +36,7 @@ export function toCsv(playlist: string, songs: ExportSong[]): string {
 }
 
 // Nombre de archivo válido en cualquier sistema
-export const fileName = (playlist: string) => `${playlist.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "playlist"}.csv`;
+export const fileName = (playlist: string, ext: "csv" | "txt" = "csv") => `${playlist.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "playlist"}.${ext}`;
 
 // El servicio que usa cada persona, solo para enseñarle ese primero
 const KEY = "mussic-servicio";

@@ -10,17 +10,17 @@ import { BotonAbrirEn } from "@/components/boton-abrir-en";
 import { inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { artistHref, itemKey, type PlaylistFull, type PlaylistItem, type SearchResults } from "@/lib/types";
-import { Mosaico } from "../playlists";
-import { LlevarA } from "./llevar-a";
+import { IconoExportar, Mosaico } from "../playlists";
+import { Exportar } from "./exportar";
 
 const ghost = "rounded-full border border-line px-5 py-2.5 text-sm hover:border-accent/60 disabled:opacity-60";
 
-export function Detalle({ playlist, favorites }: { playlist: PlaylistFull; favorites: { id: string; name: string; artistName: string }[] }) {
+export function Detalle({ playlist, favorites, exporting = false }: { playlist: PlaylistFull; favorites: { id: string; name: string; artistName: string }[]; exporting?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState(playlist.name);
   const [items, setItems] = useState(playlist.items);
   const [editing, setEditing] = useState(false);
-  const [panel, setPanel] = useState<"llevar" | "anadir" | null>(null);
+  const [panel, setPanel] = useState<"exportar" | "anadir" | null>(exporting ? "exportar" : null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -145,8 +145,8 @@ export function Detalle({ playlist, favorites }: { playlist: PlaylistFull; favor
         >
           {player.queue ? "Parar" : "Escuchar seguida"}
         </button>
-        <button type="button" disabled={items.length === 0} aria-expanded={panel === "llevar"} onClick={() => setPanel(panel === "llevar" ? null : "llevar")} className={ghost}>
-          Llevar a…
+        <button type="button" disabled={items.length === 0} aria-expanded={panel === "exportar"} onClick={() => setPanel(panel === "exportar" ? null : "exportar")} className={`${ghost} flex items-center gap-2`}>
+          <IconoExportar /> Exportar
         </button>
         <button type="button" aria-expanded={panel === "anadir"} onClick={() => setPanel(panel === "anadir" ? null : "anadir")} className={ghost}>
           Añadir canciones
@@ -178,7 +178,7 @@ export function Detalle({ playlist, favorites }: { playlist: PlaylistFull; favor
           {error}
         </p>
       )}
-      {panel === "llevar" && items.length > 0 && <LlevarA name={name} items={items} />}
+      {panel === "exportar" && items.length > 0 && <Exportar name={name} items={items} />}
       {panel === "anadir" && <Anadir inList={inList} favorites={missingFavorites} busy={busy !== null} onAdd={add} />}
 
       {items.length === 0 ? (
