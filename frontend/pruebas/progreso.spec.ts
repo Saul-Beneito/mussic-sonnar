@@ -18,7 +18,25 @@ const progress = (job: string, version: number, artists: string[], done = false,
 const names = (s: { data: RecommendationsResult }) => s.data.modes.parecidos.map((r) => r.name);
 
 describe("recomendaciones por partes", () => {
-  it("lo que ya se ve no se mueve y lo nuevo va debajo", () => {
+  it("siempre de más a menos afinidad, también lo que llega después", () => {
+    const step = (version: number, artists: [string, number][], tracks: [string, number][], albums: string[]): Progress => {
+      const p = progress("1", version, []);
+      p.result.modes.parecidos = artists.map(([n, s]) => rec(n, s));
+      p.result.tracks = tracks.map(([name, score]) => ({ name, artist: "x", score, reason: "" })) as RecommendationsResult["tracks"];
+      p.result.albums = albums.map((artist) => ({ name: `Disco de ${artist}`, artist, image: null, reason: "" }));
+      return p;
+    };
+    let s = initialState(step(1, [["b", 50], ["c", 40]], [["t2", 30], ["t1", 60]], ["c", "b"]));
+    expect(s.data.tracks.map((t) => t.name)).toEqual(["t1", "t2"]);
+    expect(s.data.albums.map((a) => a.artist)).toEqual(["b", "c"]);
+    // "c" sube con los datos nuevos y "a" entra el primero
+    s = advance(s, step(2, [["a", 90], ["c", 70], ["b", 50]], [["t1", 60], ["t2", 30], ["t3", 45]], ["c", "b", "a"]));
+    expect(names(s)).toEqual(["a", "c", "b"]);
+    expect(s.data.tracks.map((t) => t.name)).toEqual(["t1", "t3", "t2"]);
+    expect(s.data.albums.map((a) => a.artist)).toEqual(["a", "c", "b"]);
+  });
+
+  it("al juntar no se pierde lo que ya se veía", () => {
     const key = (x: string) => x;
     expect(append(["a", "b"], ["c", "b", "a", "d"], key)).toEqual(["a", "b", "c", "d"]);
     // Uno que ya no está en la lista buena se queda, sin pasarse del total
