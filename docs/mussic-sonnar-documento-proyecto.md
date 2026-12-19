@@ -100,6 +100,7 @@ En "Fuera de mi zona" también se buscan géneros vecinos que el usuario no tien
 |---|---|---|
 | Last.fm API | Buscar artistas, similares, etiquetas de género, número de oyentes | Clave de API gratuita (solicitada) |
 | MusicBrainz | Metadatos fiables e identificadores comunes | Sin clave; identificarse con nombre de app |
+| Wikidata | Géneros de un artista por su ID de Deezer, a la vez que MusicBrainz por si este falla | Sin clave; a ratos tarda varios segundos |
 | [ReccoBeats](https://reccobeats.com/docs/documentation/introduction) | Características de sonido por canción; busca por ID de Spotify | API gratuita; revisar límites y condiciones |
 | Spotify Web API | Descartada (ver "Por qué no se conecta Spotify") | — |
 
@@ -405,7 +406,9 @@ Cada persona elige uno, varios o todos los idiomas en los que escucha (24 opcion
 ## Más datos, más recomendaciones
 
 Cinco niveles (`recommendations/level.ts`) según lo que la web sabe de ti: artista o canción en los gustos, 2 puntos; género o me gusta, 1; no me gusta, 0,5. Niveles a 0, 12, 30, 60 y 110 puntos. Del primero al último: de 18 a 42 artistas por modo, de 20 a 60 canciones, de 12 a 30 álbumes, de 10 a 24 artistas de partida y de 2 a 12 secciones extra.
-- **"Más para ti" (`GET /me/recommendations/more`), al final de Descubrir:** porque te gusta X, canciones y discos de tus artistas, joyas ocultas, muy conocidos que te faltan, la radio de una canción, para relajarte, para venirte arriba, imprescindibles de tus géneros, para asomarte a géneros nuevos y discos de emergentes. Sin repetir lo de arriba ni entre secciones, alternando artistas, canciones y discos. Cada día empieza por otros. Primero sale una sección de cada clase y solo si sobra sitio se repiten; con idiomas elegidos se parte antes de los artistas y canciones en esos idiomas.
+- **"Más para ti" (`GET /me/recommendations/more`), al final de Descubrir:** porque te gusta X, canciones y discos de tus artistas, joyas ocultas, muy conocidos que te faltan, la radio de una canción, para relajarte, para venirte arriba, imprescindibles de tus géneros, para asomarte a géneros nuevos y discos de emergentes. Sin repetir lo de arriba ni entre secciones, alternando artistas, canciones y discos. Cada día empieza por otros. Primero sale una sección de cada clase y solo si sobra sitio se repiten; con idiomas elegidos se parte antes de los artistas y canciones en esos idiomas. Llegan por partes (`GET /me/recommendations/more/progress`): el orden se decide antes, cada una se enseña en cuanto está y una que tarda más de 12 s se salta.
+- **Géneros cuando MusicBrainz falla (19 de diciembre de 2026):** MusicBrainz → Wikidata → géneros de los discos en Deezer. A MusicBrainz se le deja descansar 1 minuto tras 4 fallos seguidos, en vez de insistir con toda la web esperando. Los artistas de un género salen entonces de ListenBrainz. Un perfil nuevo de 20 artistas y 10 géneros pasó de unos 4 minutos a 1 con MusicBrainz caído. El cálculo del sonido cede el turno en la cola de Deezer a lo que se está esperando ver.
+- **Límites:** hasta 300 gustos por perfil (también en el test, que avisa al acercarse), 60 por importación y 2.000 favoritos. Al importar se dice cuántos no han cabido.
 - **Tiempos medidos:** primera vez, de 1 a 23 s (hasta 55 s la primera vez que se usa un idioma nuevo, con todo por averiguar); después, al instante. Si ninguno de tus artistas canta en el idioma elegido, hay menos secciones extra.
 - Enseña el nivel y cuánto falta para el siguiente.
 

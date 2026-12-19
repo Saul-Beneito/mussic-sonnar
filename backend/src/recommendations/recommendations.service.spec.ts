@@ -39,6 +39,7 @@ function setup(preferences: object = {}, languages: string[] = []) {
     $transaction: async (x: unknown[]) => x,
   } as unknown as PrismaService;
   const lastfm = {
+    degraded: false,
     artistBrief: async (name: string) => artists.find((a) => a.name === name) ?? { name, listeners: 800_000, tags: ['shoegaze'] },
     similarArtists: async (name: string) => {
       const start = Math.max(0, seeds.indexOf(name));
@@ -64,7 +65,7 @@ function setup(preferences: object = {}, languages: string[] = []) {
     filter: async (selected: Language[], names: string[]) =>
       makeFilter(selected, new Map(names.map((n) => [soundKey(n), { main: Number(n.split(' ')[1]) % 2 === 0 ? ('es' as const) : ('en' as const), others: [] }]))),
   } as unknown as LanguageService;
-  return { service: new RecommendationsService(prisma, lastfm, previews, sounds, insights, langs), shown };
+  return { service: new RecommendationsService(prisma, lastfm, previews, sounds, insights, langs), shown, music: lastfm as any };
 }
 
 describe('recomendaciones con 3 artistas de partida', () => {
@@ -129,11 +130,39 @@ describe('más para ti', () => {
     expect(sections.length).toBeGreaterThan(0);
     expect(sections.length).toBeLessThanOrEqual(2); // nivel 1
     expect(level.level).toBe(1);
+    // Por partes se acaba en lo mismo
+    const p = await service.moreProgress('u1', undefined, -1);
+    expect(p.done).toBe(true);
+    expect(p.sections).toEqual(sections);
     const tracks = new Set(main.tracks.map((t) => `${t.artist}|${t.name}`));
     for (const s of sections) {
       expect(s.items.length).toBeGreaterThanOrEqual(3);
       if (s.kind === 'TRACK') expect(s.items.some((i) => tracks.has(`${i.artist}|${i.name}`))).toBe(false);
       expect(s.items.some((i) => i.name === 'Artista 2')).toBe(false);
+    }
+  });
+
+  it('una sección que no contesta no impide ver las demás, y lo enseñado no se mueve', async () => {
+    const { service, music } = setup();
+    await service.forUser('u1');
+    // Los discos no llegan nunca
+    music.topAlbums = () => new Promise(() => undefined);
+    vi.useFakeTimers();
+    try {
+      let p = await service.moreProgress('u1', undefined, -1);
+      let seen = p.sections.map((x) => x.id);
+      for (let i = 0; i < 40 && !p.done; i++) {
+        const asked = service.moreProgress('u1', p.job, p.version);
+        await vi.advanceTimersByTimeAsync(8_000);
+        p = await asked;
+        expect(p.sections.slice(0, seen.length).map((x) => x.id)).toEqual(seen);
+        seen = p.sections.map((x) => x.id);
+      }
+      expect(p.done).toBe(true);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen).not.toContain('discos');
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

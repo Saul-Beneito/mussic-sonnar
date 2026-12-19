@@ -16,10 +16,13 @@ export class DeezerUnavailableError extends Error {}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Cola de turnos: devuelve cuánto hay que esperar para no pasar de `max` peticiones por ventana
+// Cola de turnos: no pasa de `max` peticiones por ventana. Se dan en orden de llegada, pero los que pueden esperar
+// (`later`) van detrás de todos los demás.
 export class RateLimiter {
   private readonly times: number[] = [];
-  private chain: Promise<void> = Promise.resolve();
+  private readonly first: (() => void)[] = [];
+  private readonly last: (() => void)[] = [];
+  private running = false;
 
   constructor(
     private readonly max = MAX_IN_WINDOW,
@@ -28,21 +31,27 @@ export class RateLimiter {
     private readonly wait = sleep,
   ) {}
 
-  // Espera a que haya hueco y lo reserva (los turnos se dan en orden de llegada)
-  slot(): Promise<void> {
-    const turn = this.chain.then(async () => {
-      for (;;) {
-        const t = this.now();
-        while (this.times.length && t - this.times[0] >= this.windowMs) this.times.shift();
-        if (this.times.length < this.max) {
-          this.times.push(t);
-          return;
-        }
-        await this.wait(this.windowMs - (t - this.times[0]) + 10);
-      }
+  // Espera a que haya hueco y lo reserva
+  slot(later = false): Promise<void> {
+    return new Promise((resolve) => {
+      (later ? this.last : this.first).push(resolve);
+      if (!this.running) void this.run();
     });
-    this.chain = turn.catch(() => undefined);
-    return turn;
+  }
+
+  private async run() {
+    this.running = true;
+    while (this.first.length + this.last.length > 0) {
+      const t = this.now();
+      while (this.times.length && t - this.times[0] >= this.windowMs) this.times.shift();
+      if (this.times.length >= this.max) {
+        await this.wait(this.windowMs - (t - this.times[0]) + 10);
+        continue;
+      }
+      this.times.push(t);
+      (this.first.shift() ?? this.last.shift())!();
+    }
+    this.running = false;
   }
 }
 
@@ -51,10 +60,11 @@ export class DeezerClient {
   private readonly logger = new Logger('Deezer');
   private readonly limiter = new RateLimiter();
 
-  async get<T>(path: string, params: Record<string, string> = {}): Promise<T> {
+  // `later`: cálculos de fondo, que ceden el turno a lo que alguien está esperando ver
+  async get<T>(path: string, params: Record<string, string> = {}, later = false): Promise<T> {
     const url = `https://api.deezer.com${path}${Object.keys(params).length ? `?${new URLSearchParams(params).toString()}` : ''}`;
     for (let attempt = 0; attempt < 4; attempt++) {
-      await this.limiter.slot();
+      await this.limiter.slot(later);
       let json: T & { error?: { code?: number; message?: string } };
       try {
         const res = await fetch(url, { signal: AbortSignal.timeout(8000) });

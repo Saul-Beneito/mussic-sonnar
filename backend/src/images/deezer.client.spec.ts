@@ -20,3 +20,12 @@ describe('límite de peticiones a Deezer', () => {
     expect(now).toBeGreaterThanOrEqual(5000);
   });
 });
+
+it('lo que puede esperar cede el turno', async () => {
+  let t = 0;
+  const limiter = new RateLimiter(1, 1000, () => t, async (ms) => void (t += ms));
+  const order: string[] = [];
+  const ask = (name: string, later: boolean) => limiter.slot(later).then(() => order.push(name));
+  await Promise.all([ask('a', true), ask('fondo 1', true), ask('fondo 2', true), ask('b', false), ask('c', false)]);
+  expect(order).toEqual(['a', 'b', 'c', 'fondo 1', 'fondo 2']);
+});

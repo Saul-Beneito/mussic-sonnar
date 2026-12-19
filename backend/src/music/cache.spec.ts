@@ -2,7 +2,7 @@ import { BadGatewayException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { DeezerClient } from '../images/deezer.client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import type { ListenBrainzClient, MusicBrainzClient, WikipediaClient } from './clients.js';
+import type { ListenBrainzClient, MusicBrainzClient, WikidataClient, WikipediaClient } from './clients.js';
 import { MusicService, withoutEdition, isOfGenre } from './music.service.js';
 
 // Caché en la base de datos, con una base de datos y un Deezer de mentira
@@ -14,14 +14,15 @@ function setup() {
       upsert: async ({ where, create }: any) => rows.set(where.key, create),
     },
   } as unknown as PrismaService;
-  const make = (deezer: { get: (...args: any[]) => Promise<any> }) =>
+  const make = (deezer: { get: (...args: any[]) => Promise<any> }, mb: object = {}, wikidata: object = {}) =>
     new MusicService(
       { get: () => undefined } as unknown as ConfigService,
       prisma,
       deezer as unknown as DeezerClient,
-      {} as MusicBrainzClient,
+      mb as MusicBrainzClient,
       {} as ListenBrainzClient,
       {} as WikipediaClient,
+      wikidata as WikidataClient,
     );
   return { rows, make };
 }
@@ -68,6 +69,25 @@ describe('fans que llegan con otras respuestas', () => {
     expect(deezer.get).toHaveBeenCalledTimes(2);
     expect(await music.findArtist('ride')).toEqual({ name: 'Ride', listeners: 25000 });
     expect(deezer.get).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('géneros de un artista', () => {
+  const deezer = () => ({
+    get: vi.fn(async (path: string) => (path.endsWith('/albums') ? { data: [{ title: 'A', genre_id: 464 }, { title: 'B', genre_id: 464 }, { title: 'C', genre_id: 152 }] } : answer)),
+  });
+  const down = () => Promise.reject(new Error('HTTP 503'));
+  const mbOk = { get: async () => ({ artists: [{ id: 'x', name: 'Slowdive', tags: [{ name: 'shoegaze', count: 5 }] }] }) };
+  const wdOk = { genres: async () => new Map([[1, ['dream pop']]]) };
+
+  it('primero los de MusicBrainz', async () => {
+    expect((await setup().make(deezer(), mbOk, wdOk).artistBrief('Slowdive')).tags).toEqual(['shoegaze']);
+  });
+  it('si MusicBrainz falla, los de Wikidata', async () => {
+    expect((await setup().make(deezer(), { get: down }, wdOk).artistBrief('Slowdive')).tags).toEqual(['dream pop']);
+  });
+  it('si fallan los dos, los de sus discos en Deezer', async () => {
+    expect((await setup().make(deezer(), { get: down }, { genres: down }).artistBrief('Slowdive')).tags).toEqual(['metal', 'rock']);
   });
 });
 

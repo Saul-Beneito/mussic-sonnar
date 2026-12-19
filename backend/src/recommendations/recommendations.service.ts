@@ -11,7 +11,7 @@ import type { Language } from '../language/detect.js';
 import { energyFit } from '../sound/profile.js';
 import { loadConfig } from './config.js';
 import { levelFor, points, type Level } from './level.js';
-import { arrange, type MoreSection } from './more.js';
+import { arrange, balance, type MoreSection } from './more.js';
 import { Job } from './progress.js';
 import { interleave, pickSeeds } from './seeds.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -58,6 +58,17 @@ export interface MoreResult {
   sections: MoreSection[];
   level: Omit<Level, 'limits'>;
 }
+// Las secciones extra que ya están listas. Solo se añaden al final: lo enseñado no se mueve.
+export interface MoreProgress extends MoreResult {
+  job: string;
+  version: number;
+  done: boolean;
+}
+interface MoreJob {
+  id: string;
+  kind: MoreSection['kind'];
+  run: () => Promise<MoreSection | null>;
+}
 
 // Lo que hay calculado hasta ahora, para ir enseñándolo
 export type Stage = 'artistas' | 'canciones' | 'listo';
@@ -92,6 +103,8 @@ const LANGUAGE_BATCH = 24;
 const CACHE_MS = 30 * 60 * 1000;
 // Si faltan perfiles de sonido por calcular, el resultado se guarda menos tiempo
 const PARTIAL_CACHE_MS = 3 * 60 * 1000;
+// Con MusicBrainz fallando, los géneros vienen de Wikidata o Deezer: valen, pero se vuelve a mirar antes
+const DEGRADED_CACHE_MS = 15 * 60 * 1000;
 const WAITING_CACHE_MS = 30 * 1000; // faltan idiomas: suelen llegar en segundos
 const SOUND_WAIT_MS = 10_000;
 const SOUND_STEP_MS = 2_500;
@@ -101,6 +114,10 @@ const FIRST_ARTISTS = 6;
 const PROGRESS_WAIT_MS = 8_000;
 const PLAYABLE_BATCH = 12;
 const ALBUM_BATCH = 6;
+// Lo máximo que se espera por una sección extra: si no llega, se sigue con las demás
+const SECTION_WAIT_MS = 12_000;
+const SECTION_LANGUAGE_MS = 5_000;
+const SECTIONS_AT_ONCE = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const lower = (s: string) => s.trim().toLowerCase();
@@ -120,12 +137,24 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
   return out;
 }
 
+// Lo que devuelva `work`, o null si tarda más de `ms` (sigue por su cuenta, y lo que consiga queda en la caché)
+async function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<null>((r) => (timer = setTimeout(() => r(null), ms)));
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 @Injectable()
 export class RecommendationsService {
   private readonly logger = new Logger('Recomendaciones');
   private readonly cache = new Map<string, { expires: number; value: Context }>();
   private readonly jobs = new Map<string, Job<Draft, Context>>();
   private readonly moreCache = new Map<string, { expires: number; value: MoreSection[] }>();
+  private readonly moreJobs = new Map<string, Job<{ sections: MoreSection[] }, MoreSection[]>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -283,7 +312,7 @@ export class RecommendationsService {
       const known = new Set([...tasteArtists, ...dislikedArtists]);
 
       // 1. Fichas de las semillas (nombre corregido y etiquetas)
-      const briefs = await mapLimit(seeds, 6, async (seed) => ({ seed, brief: await this.music.artistBrief(seed).catch(() => null) }));
+      const briefs = await mapLimit(seeds, 30, async (seed) => ({ seed, brief: await this.music.artistBrief(seed).catch(() => null) }));
       const seedBriefs = briefs.flatMap((b) => (b.brief ? [b.brief] : []));
       // Nombre corregido por Last.fm de los artistas de tus gustos
       briefs.forEach((b) => {
@@ -556,7 +585,7 @@ export class RecommendationsService {
         result,
       };
       if (this.cache.size > 500) this.cache.clear();
-      this.cache.set(cacheKey, { expires: Date.now() + (waiting ? WAITING_CACHE_MS : pending ? PARTIAL_CACHE_MS : CACHE_MS), value: context });
+      this.cache.set(cacheKey, { expires: Date.now() + (waiting ? WAITING_CACHE_MS : pending ? PARTIAL_CACHE_MS : this.music.degraded ? DEGRADED_CACHE_MS : CACHE_MS), value: context });
       this.logger.log(`${seedBriefs.length} artistas, ${trackSeeds.length} canciones y ${genres.length} géneros → ${all.length} candidatos, ${all.filter((c) => c.sound).length} con perfil de sonido${pending ? ` (${pending} calculándose)` : ''}${selected.length ? `, idiomas ${selected.join(' ')}${waiting ? ` (${waiting} por averiguar)` : ''}` : ''}, nivel ${level.level}`);
       return context;
     };
@@ -600,15 +629,53 @@ export class RecommendationsService {
     return extra;
   }
 
-  // Secciones extra y variadas. Cuantos más datos hay, más secciones.
+  // Todas las secciones extra, cuando estén
   async more(userId: string): Promise<MoreResult> {
     const ctx = await this.build(userId);
     if (!('result' in ctx)) return { sections: [], level: ctx.level };
-    const { limits, ...level } = ctx.level;
+    const { key, hit } = this.preparedMore(userId, ctx);
+    return { sections: hit ?? (await this.moreJob(key, ctx).promise), level: ctx.result.level };
+  }
+
+  // Las secciones extra que ya están, sin esperar a las demás. Con `since`, espera un poco a que haya otra.
+  async moreProgress(userId: string, job: string | undefined, since: number): Promise<MoreProgress> {
+    const p = await this.prepare(userId);
+    if (p.empty) return { job: 'vacio', version: 0, done: true, sections: [], level: p.empty.level };
+    const { level } = p.start;
+    // Salen de las recomendaciones de arriba: primero tienen que estar esas
+    const ctx = p.hit ?? (await within(this.job(p).promise, job ? PROGRESS_WAIT_MS : 0));
+    if (!ctx) return { job: 'espera', version: 0, done: false, sections: [], level };
+    const { key, hit } = this.preparedMore(userId, ctx);
+    const id = key.slice(0, 16);
+    if (hit) return { job: id, version: 0, done: true, sections: hit, level };
+    const running = this.moreJob(key, ctx);
+    await running.next(since, job === id ? PROGRESS_WAIT_MS : 0);
+    if (running.done) return { job: id, version: running.version, done: true, sections: await running.promise, level };
+    return { job: id, version: running.version, done: false, sections: running.partial.sections, level };
+  }
+
+  private preparedMore(userId: string, ctx: Context): { key: string; hit: MoreSection[] | null } {
+    const day = Math.floor(Date.now() / DAY_MS);
+    const key = createHash('sha256').update(JSON.stringify([userId, day, ctx.seeds, ctx.trackSeeds, ctx.genres, ctx.result.languages, ctx.level.points, ctx.result.languagesPending, [...ctx.disliked.artists]])).digest('hex');
+    const hit = this.moreCache.get(key);
+    return { key, hit: hit && hit.expires > Date.now() ? hit.value : null };
+  }
+
+  // Un solo cálculo aunque lo pidan varias páginas a la vez
+  private moreJob(key: string, ctx: Context): Job<{ sections: MoreSection[] }, MoreSection[]> {
+    const running = this.moreJobs.get(key);
+    if (running) return running;
+    const job = new Job<{ sections: MoreSection[] }, MoreSection[]>(key.slice(0, 16), { sections: [] }, (j) =>
+      this.buildMore(key, ctx, (sections) => j.publish({ sections })).finally(() => this.moreJobs.delete(key)),
+    );
+    this.moreJobs.set(key, job);
+    return job;
+  }
+
+  // Secciones extra y variadas. Cuantos más datos hay, más secciones.
+  private async buildMore(key: string, ctx: Context, publish: (sections: MoreSection[]) => void): Promise<MoreSection[]> {
+    const { limits } = ctx.level;
     const dayOfYear = Math.floor(Date.now() / DAY_MS);
-    const cacheKey = createHash('sha256').update(JSON.stringify([userId, dayOfYear, ctx.seeds, ctx.trackSeeds, ctx.genres, ctx.result.languages, ctx.level.points, ctx.result.languagesPending, [...ctx.disliked.artists]])).digest('hex');
-    const hit = this.moreCache.get(cacheKey);
-    if (hit && hit.expires > Date.now()) return { sections: hit.value, level };
 
     // Cada día se empieza por otro artista, canción y género, para que las secciones cambien
     const rotate = <T>(list: T[]) => (list.length ? [...list.slice(dayOfYear % list.length), ...list.slice(0, dayOfYear % list.length)] : []);
@@ -623,11 +690,11 @@ export class RecommendationsService {
     const artist = (name: string, reason: string) => ({ name, reason });
     const topOf = async (names: string[], from: number, to: number): Promise<string[][]> => mapLimit(names, 5, (x) => this.music.topTracks(x, to).then((t) => t.slice(from)).catch(() => [] as string[]));
 
-    const jobs: (() => Promise<MoreSection | null>)[] = [];
-    const job = (fn: () => Promise<MoreSection | null>) => jobs.push(fn);
+    const jobs: MoreJob[] = [];
+    const job = (id: string, kind: MoreJob['kind'], run: MoreJob['run']) => jobs.push({ id, kind, run });
 
     // Canciones de tus propios artistas que no has guardado
-    job(async () => {
+    job('tus-artistas', 'TRACK', async () => {
       const list = seeds.slice(0, 8);
       const tops = await topOf(list, 2, 8);
       const items = [0, 1].flatMap((i) => list.flatMap((a, j) => (tops[j][(dayOfYear + i * 3) % Math.max(1, tops[j].length)] ? [{ name: tops[j][(dayOfYear + i * 3) % tops[j].length], artist: a, reason: `De ${a}, que ya te gusta` }] : [])));
@@ -635,7 +702,7 @@ export class RecommendationsService {
     });
     // Porque te gusta X
     seeds.slice(0, spoken ? n + 3 : n).forEach((seed) =>
-      job(async () => ({
+      job(`porque:${seed}`, 'ARTIST', async () => ({
         id: `porque:${seed}`,
         title: `Porque te gusta ${seed}`,
         subtitle: 'Artistas cercanos, del más al menos parecido.',
@@ -647,24 +714,24 @@ export class RecommendationsService {
       })),
     );
     // Discos de tus artistas
-    job(async () => {
+    job('discos', 'ALBUM', async () => {
       const list = seeds.slice(0, 10);
       const albums = await mapLimit(list, 5, (a) => this.music.topAlbums(a, 4).catch(() => []));
       const items = [1, 2, 0].flatMap((i) => list.flatMap((a, j) => (albums[j][i] ? [{ ...albums[j][i], artist: a, reason: `Disco de ${a}, que ya te gusta` }] : [])));
       return { id: 'discos', title: 'Discos de tus artistas', subtitle: 'Para escuchar enteros.', kind: 'ALBUM', items };
     });
     // Joyas ocultas y muy conocidos que encajan
-    job(async () => ({ id: 'joyas', title: 'Joyas ocultas', subtitle: 'Artistas muy pequeños que encajan contigo.', kind: 'ARTIST', items: ranked.filter((r) => r.listeners < 4_000).map((r) => artist(r.name, r.reason)) }));
+    job('joyas', 'ARTIST', async () => ({ id: 'joyas', title: 'Joyas ocultas', subtitle: 'Artistas muy pequeños que encajan contigo.', kind: 'ARTIST', items: ranked.filter((r) => r.listeners < 4_000).map((r) => artist(r.name, r.reason)) }));
     // Canciones parecidas a una tuya
     trackSeeds.slice(0, Math.max(1, n - 1)).forEach((t) =>
-      job(async () => {
+      job(`radio:${t.artist}:${t.name}`, 'TRACK', async () => {
         const similar = await this.music.similarTracks(t.artist, t.name, 60).catch(() => []);
         return { id: `radio:${t.artist}:${t.name}`, title: `La radio de «${t.name}»`, subtitle: `Canciones parecidas a la de ${t.artist}.`, kind: 'TRACK', items: similar.map((s) => ({ name: s.name, artist: s.artist, reason: `Parecida a «${t.name}»` })) };
       }),
     );
     // Según el momento
     for (const [type, title, subtitle] of [['calma', 'Para relajarte', 'Lo más tranquilo de lo que encaja contigo.'], ['energia', 'Para venirte arriba', 'Lo más enérgico de lo que encaja contigo.']] as const) {
-      job(async () => {
+      job(type, 'TRACK', async () => {
         const list = ranked
           .map((r) => ({ r, fit: energyFit(type, byName.get(lower(r.name))?.sound, r.tags) }))
           .filter((x) => x.fit >= 0.6)
@@ -678,46 +745,75 @@ export class RecommendationsService {
     }
     // Lo mejor de cada uno de tus géneros
     rotate(ctx.genres).slice(0, n).forEach((g) =>
-      job(async () => {
+      job(`genero:${g}`, 'TRACK', async () => {
         const tracks = await this.music.tagTopTracks(g, 40).catch(() => []);
         const ok = new Set((await this.music.onlyGenreArtists([...new Set(tracks.map((t) => t.artist))], g)).map(lower));
         return { id: `genero:${g}`, title: `Imprescindibles de ${g}`, subtitle: 'De las más escuchadas del género.', kind: 'TRACK', items: tracks.filter((t) => ok.has(lower(t.artist))).map((t) => ({ ...t, reason: `De tu género ${g}` })) };
       }),
     );
-    job(async () => ({ id: 'grandes', title: 'Muy conocidos que quizá te faltan', subtitle: 'Nombres grandes cercanos a tus gustos.', kind: 'ARTIST', items: ranked.filter((r) => r.listeners >= 100_000).map((r) => artist(r.name, r.reason)) }));
+    job('grandes', 'ARTIST', async () => ({ id: 'grandes', title: 'Muy conocidos que quizá te faltan', subtitle: 'Nombres grandes cercanos a tus gustos.', kind: 'ARTIST', items: ranked.filter((r) => r.listeners >= 100_000).map((r) => artist(r.name, r.reason)) }));
     // Asomarse a géneros nuevos
     rotate(ctx.result.newGenres).slice(0, Math.max(1, n - 1)).forEach((g) =>
-      job(async () => {
+      job(`nuevo:${g.tag}`, 'ARTIST', async () => {
         const names = await this.music.tagTopArtists(g.tag, 30).catch(() => [] as string[]);
         return { id: `nuevo:${g.tag}`, title: `Para asomarte a ${g.tag}`, subtitle: `${g.reason}, y todavía no está en tus gustos.`, kind: 'ARTIST', items: names.filter((x) => !ctx.seeds.some((s) => lower(s) === lower(x))).map((x) => artist(x, `De los más escuchados de ${g.tag}`)) };
       }),
     );
     // Discos de las joyas
-    job(async () => {
+    job('discos-emergentes', 'ALBUM', async () => {
       const list = ranked.filter((r) => r.emerging).slice(0, 14);
       const albums = await mapLimit(list, 5, (r) => this.music.topAlbums(r.name, 2).catch(() => []));
       return { id: 'discos-emergentes', title: 'Discos de artistas emergentes', subtitle: 'De quienes encajan contigo y casi nadie conoce.', kind: 'ALBUM', items: list.flatMap((r, i) => (albums[i][0] ? [{ ...albums[i][0], artist: r.name, reason: `Disco de ${r.name}, que ${firstClause(r.reason)}` }] : [])) };
     });
 
-    const built = (await mapLimit(jobs, 4, (fn) => fn().catch(() => null))).flatMap((s) => (s ? [s] : []));
-
     // Sin lo que no te gusta ni lo que ya tienes, y solo en tus idiomas
     const languages = ctx.result.languages;
-    const names = [...new Set(built.flatMap((s): string[] => (s.kind === 'ARTIST' ? s.items.slice(0, 25).map((i) => i.name) : s.items.slice(0, 25).map((i) => i.artist))))];
-    const filter = languages.length ? await this.languages.filter(languages, names, LANGUAGE_WAIT_MS) : null;
     const { artists, tracks, albums } = ctx.disliked;
-    const keep = (s: MoreSection): MoreSection => {
+    let incomplete = false;
+    const keep = async (s: MoreSection): Promise<MoreSection> => {
+      const names = [...new Set(s.kind === 'ARTIST' ? s.items.slice(0, 25).map((i) => i.name) : s.items.slice(0, 25).map((i) => i.artist))];
+      const filter = languages.length ? await this.languages.filter(languages, names, SECTION_LANGUAGE_MS) : null;
+      if (filter?.pending) incomplete = true;
       if (s.kind === 'ARTIST') return { ...s, items: s.items.filter((i) => !artists.has(lower(i.name)) && (!filter || filter.artist(i.name))) };
       if (s.kind === 'TRACK') {
         return { ...s, items: s.items.filter((i) => !artists.has(lower(i.artist)) && !tracks.has(trackKey(i.artist, i.name)) && !ctx.knownTracks.has(trackKey(i.artist, i.name)) && (!filter || filter.track(i.artist, i.name))) };
       }
       return { ...s, items: s.items.filter((i) => !artists.has(lower(i.artist)) && !albums.has(trackKey(i.artist, i.name)) && !ctx.savedAlbums.has(trackKey(i.artist, i.name)) && (!filter || filter.artist(i.artist))) };
     };
+
+    // El orden se decide antes de empezar. Cada sección se enseña en cuanto están ella y las de antes, así lo que
+    // ya se ve no se mueve. Una sección que falla o tarda demasiado no retiene a las demás.
     const main = ctx.result;
-    const sections = arrange(built.map(keep), { artists: main.modes[main.defaultMode].map((r) => r.name), tracks: main.tracks, albums: main.albums }, limits.sections);
+    const shown = { artists: main.modes[main.defaultMode].map((r) => r.name), tracks: [...main.tracks] as { name: string; artist: string }[], albums: [...main.albums] as { name: string; artist: string }[] };
+    const sections: MoreSection[] = [];
+    const ready = new Map<number, MoreSection | null>();
+    let next = 0;
+    const release = () => {
+      const before = sections.length;
+      for (; ready.has(next); next++) {
+        const s = ready.get(next);
+        ready.delete(next);
+        const [fresh] = s && sections.length < limits.sections ? arrange([s], shown, 1) : [];
+        if (!fresh) continue;
+        sections.push(fresh);
+        if (fresh.kind === 'ARTIST') shown.artists.push(...fresh.items.map((i) => i.name));
+        else if (fresh.kind === 'TRACK') shown.tracks.push(...fresh.items);
+        else shown.albums.push(...fresh.items);
+      }
+      if (sections.length > before) publish([...sections]);
+    };
+    const planned = balance(jobs);
+    await mapLimit(planned.map((j, i) => ({ ...j, i })), SECTIONS_AT_ONCE, async ({ run, i }) => {
+      if (sections.length >= limits.sections) return;
+      const section = await within(run().then((s) => s && keep(s)).catch(() => null), SECTION_WAIT_MS);
+      if (!section) incomplete = true;
+      ready.set(i, section);
+      release();
+    });
+
     if (this.moreCache.size > 300) this.moreCache.clear();
-    this.moreCache.set(cacheKey, { expires: Date.now() + (filter?.pending ? PARTIAL_CACHE_MS : CACHE_MS), value: sections });
-    return { sections, level };
+    this.moreCache.set(key, { expires: Date.now() + (incomplete ? PARTIAL_CACHE_MS : this.music.degraded ? DEGRADED_CACHE_MS : CACHE_MS), value: sections });
+    return sections;
   }
 
   // Apunta lo que se le ha recomendado, en qué modos y cuánto puntuó (no es grave si falla)
@@ -768,7 +864,8 @@ export class RecommendationsService {
   }
 
   private async enrich(cands: Candidate[]): Promise<void> {
-    await mapLimit(cands, 6, async (c) => {
+    // Muchos a la vez: los géneros se piden juntando varios artistas en cada consulta
+    await mapLimit(cands, 50, async (c) => {
       const b = await this.music.artistBrief(c.name).catch(() => null);
       if (b) {
         c.listeners = b.listeners;

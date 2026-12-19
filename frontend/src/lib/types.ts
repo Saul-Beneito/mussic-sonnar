@@ -62,7 +62,11 @@ export type MoreSection = { id: string; title: string; subtitle: string } & (
   | { kind: "TRACK"; items: { name: string; artist: string; reason: string }[] }
   | { kind: "ALBUM"; items: { name: string; artist: string; image: string | null; reason: string }[] }
 );
-export interface MoreResult {
+// Las secciones extra llegan por partes: cada respuesta trae las que ya están
+export interface MoreProgress {
+  job: string;
+  version: number;
+  done: boolean;
   sections: MoreSection[];
   level: Level;
 }

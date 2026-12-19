@@ -69,12 +69,8 @@ async function Contenido() {
       <EnVivo
         initial={progress}
         favorites={favorites}
-        mas={
-          // Con otra clave al cambiar de gustos o idiomas, para no retener la página hasta que estén
-          <Suspense key={progress.job} fallback={<Cargando text="Preparando más secciones para ti…" />}>
-            <MasParaTi favIds={favIds} />
-          </Suspense>
-        }
+        // Con otra clave al cambiar de gustos o idiomas, para volver a pedirlas
+        mas={<MasParaTi key={progress.job} favIds={favIds} />}
       />
     </>
   );

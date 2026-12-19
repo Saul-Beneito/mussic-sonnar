@@ -9,7 +9,7 @@ import { api } from "@/lib/api-client";
 import { FichasIdiomas } from "@/components/idiomas";
 import { GENRES, genreLabel, plain } from "@/lib/genres";
 import { idiomasTexto } from "@/lib/idiomas";
-import { clearAnswers, emptyAnswers, loadAnswers, saveAnswers, toImport, type Energy, type Mode, type TestAnswers } from "@/lib/test-storage";
+import { clearAnswers, emptyAnswers, loadAnswers, saveAnswers, toImport, type Energy, type Mode, type TestAnswers, countAnswers, MAX_GUSTOS } from "@/lib/test-storage";
 import type { SearchResults } from "@/lib/types";
 
 
@@ -156,9 +156,12 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
   const [error, setError] = useState<string | null>(null);
   const [genreQuery, setGenreQuery] = useState("");
 
+  const total = countAnswers(a);
   const update = (patch: Partial<TestAnswers>) => {
     setA((prev) => {
       const next = { ...prev, ...patch };
+      // Con el máximo ya elegido se puede quitar, pero no añadir
+      if (countAnswers(next) > MAX_GUSTOS && countAnswers(next) > countAnswers(prev)) return prev;
       saveAnswers(next);
       return next;
     });
@@ -499,6 +502,12 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
           )}
         </motion.section>
       </AnimatePresence>
+
+      {step < 3 && total >= MAX_GUSTOS - 20 && (
+        <p role="status" className="mt-8 rounded-2xl border border-accent/40 bg-accent/[0.07] p-4 text-sm">
+          {total >= MAX_GUSTOS ? `Has llegado al máximo de ${MAX_GUSTOS} gustos. Para añadir otro, quita alguno.` : `Llevas ${total} gustos. El máximo son ${MAX_GUSTOS}.`}
+        </p>
+      )}
 
       {step < 4 && (
         <div className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6">

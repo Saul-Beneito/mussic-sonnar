@@ -45,7 +45,7 @@ export function Importar({ tastes, listens }: { tastes: Taste[]; listens: Listen
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ added: number; already: number; listens: number; listensError: string | null } | null>(null);
+  const [done, setDone] = useState<{ added: number; already: number; skipped: number; listens: number; listensError: string | null } | null>(null);
   // Guardar las escuchas solo si lo pide
   const [keep, setKeep] = useState(false);
   const top = useRef<HTMLDivElement>(null);
@@ -113,11 +113,11 @@ export function Importar({ tastes, listens }: { tastes: Taste[]; listens: Listen
     run(async () => {
       const f = found!;
       const chosen = f.items.filter((i) => selected.has(keyOf(i)));
-      const { imported } = chosen.length
-        ? await api<{ imported: number }>("/me/import", {
+      const { imported, skipped } = chosen.length
+        ? await api<{ imported: number; skipped: number }>("/me/import", {
             body: { tastes: chosen.map(({ kind, name, artistName }) => ({ kind, name, artistName })), source: f.source },
           })
-        : { imported: 0 };
+        : { imported: 0, skipped: 0 };
       // Los gustos ya están guardados: si fallan las escuchas, se dice sin perderlos
       let heard = 0;
       let listensError: string | null = null;
@@ -128,7 +128,7 @@ export function Importar({ tastes, listens }: { tastes: Taste[]; listens: Listen
           listensError = (err as Error).message;
         }
       }
-      setDone({ added: imported, already: chosen.length - imported, listens: heard, listensError });
+      setDone({ added: imported, already: Math.max(0, chosen.length - imported - skipped), skipped, listens: heard, listensError });
       setFound(null);
       router.refresh();
       toTop();
@@ -139,9 +139,10 @@ export function Importar({ tastes, listens }: { tastes: Taste[]; listens: Listen
       {done && (
         <div role="status" className="mb-8 rounded-2xl border border-accent/40 bg-accent/[0.07] p-5 sm:p-6">
           <p className="text-lg font-medium">
-            {done.added === 0 && done.listens > 0 ? "Hemos guardado tus escuchas." : done.added === 0 ? "No había nada nuevo: ya lo tenías todo." : `Hemos añadido ${done.added} ${done.added === 1 ? "gusto" : "gustos"} a tu perfil.`}
+            {done.added === 0 && done.listens > 0 ? "Hemos guardado tus escuchas." : done.added === 0 ? (done.skipped > 0 ? "No hemos añadido nada." : "No había nada nuevo: ya lo tenías todo.") : `Hemos añadido ${done.added} ${done.added === 1 ? "gusto" : "gustos"} a tu perfil.`}
           </p>
           {done.added > 0 && done.already > 0 && <p className="mt-1 text-sm text-muted">{done.already === 1 ? "Otro ya lo tenías." : `Otros ${done.already} ya los tenías.`}</p>}
+          {done.skipped > 0 && <p className="mt-1 text-sm text-muted">{`${done.skipped === 1 ? "1 no ha cabido" : `${done.skipped} no han cabido`}: se pueden guardar hasta 300 gustos. Quita alguno en Mi Música para añadir más.`}</p>}
           {done.listens > 0 && <p className="mt-1 text-sm text-muted">{`Escuchas guardadas de ${done.listens === 1 ? "1 canción" : `${done.listens.toLocaleString("es")} canciones`}. Las tienes en Mi Música.`}</p>}
           {done.listensError && (
             <p role="alert" className="mt-1 text-sm text-red-300">

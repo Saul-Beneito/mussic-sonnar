@@ -52,11 +52,14 @@ export const PreferencesSchema = z.object({
   energy: z.enum(['calma', 'mezcla', 'energia']),
 });
 
+const MAX_TASTES = 300;
+const MAX_FAVORITES = 2000;
+
 // Test hecho sin cuenta: al registrarse o entrar se sube entero de una vez
 const ImportSchema = z.object({
   tastes: z
     .array(z.object({ kind: z.enum(['ARTIST', 'TRACK', 'GENRE']), name: text, artistName: text.optional() }))
-    .max(60, 'Demasiados gustos en el test'),
+    .max(MAX_TASTES, `Puedes guardar hasta ${MAX_TASTES} gustos. Quita alguno y prueba otra vez.`),
   preferences: PreferencesSchema.optional(),
   languages: z.lazy(() => Languages).optional(),
   source: z.enum(['MANUAL', 'LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']).default('MANUAL'),
@@ -70,9 +73,6 @@ const SettingsSchema = z.object({ learnFromLikes: z.boolean().optional(), langua
 const settingsFields = { learnFromLikes: true, languages: true } as const;
 const ProgressQuery = z.object({ job: z.string().max(40).optional(), since: z.coerce.number().int().min(-1).default(-1) });
 const SourceQuery = z.object({ source: z.enum(['LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']) });
-
-const MAX_TASTES = 300;
-const MAX_FAVORITES = 2000;
 
 const fields = { id: true, kind: true, name: true, artistName: true, createdAt: true } as const;
 const tasteFields = { ...fields, source: true } as const;
@@ -104,7 +104,14 @@ export class MeController {
     return this.recommendations.more(user.id);
   }
 
-  // Lo mismo, pero contesta con lo que ya tenga: la página lo va enseñando y vuelve a preguntar
+  // Las secciones extra según van estando
+  @Get('recommendations/more/progress')
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
+  moreProgress(@CurrentUser() user: PublicUser, @Query({ schema: ProgressQuery }) query: z.infer<typeof ProgressQuery>) {
+    return this.recommendations.moreProgress(user.id, query.job, query.since);
+  }
+
+  // Las recomendaciones, contestando con lo que ya tenga: la página lo va enseñando y vuelve a preguntar
   @Get('recommendations/progress')
   // Las peticiones llegan desde el proxy de Next (misma IP para todos)
   @Throttle({ default: { limit: 600, ttl: 60_000 } })
@@ -225,9 +232,10 @@ export class MeController {
     const now = Date.now();
     const current = await this.prisma.taste.count({ where: { userId: user.id } });
     const tastes = await Promise.all(body.tastes.map((t) => this.solo(t)));
-    const rows = tastes
-      .filter((t) => t.kind !== 'TRACK' || t.artistName)
-      .slice(0, Math.max(0, MAX_TASTES - current))
+    const valid = tastes.filter((t) => t.kind !== 'TRACK' || t.artistName);
+    const room = Math.max(0, MAX_TASTES - current);
+    const rows = valid
+      .slice(0, room)
       .map((t, i) => {
         const name = t.kind === 'GENRE' ? t.name.toLowerCase() : t.name;
         const artistName = t.kind === 'TRACK' ? t.artistName! : null;
@@ -240,7 +248,8 @@ export class MeController {
     }
     // Que al llegar a Descubrir ya esté empezado
     void this.recommendations.warm(user.id);
-    return { imported: count };
+    // Los que no caben en el máximo, para poder avisar
+    return { imported: count, skipped: Math.max(0, valid.length - room) };
   }
 
   // Me gusta de Explorar: entra en los gustos y también queda como favorito (el corazón de toda la web).

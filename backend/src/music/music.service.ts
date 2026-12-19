@@ -5,7 +5,7 @@ import { normalizeName } from '../images/artist-images.service.js';
 import { DeezerClient } from '../images/deezer.client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { canonicalTag, isGenreTag, isListedGenre, listedGenres } from '../recommendations/scoring.js';
-import { ListenBrainzClient, MusicBrainzClient, WikipediaClient } from './clients.js';
+import { ListenBrainzClient, MusicBrainzClient, RestingError, WikidataClient, WikipediaClient } from './clients.js';
 import { cuts, mainArtist } from './solo.js';
 
 // Datos musicales públicos. Desde diciembre de 2026 Last.fm solo deja usar su API con una suscripción Pro,
@@ -24,6 +24,18 @@ const STALE_MS = 30 * 24 * 60 * 60 * 1000;
 const DAY = 86400; // en segundos
 const WEEK = 7 * DAY;
 const BATCH = 15; // artistas por consulta a MusicBrainz
+// Lo máximo que se espera por los géneros de un artista
+const MB_WAIT_MS = 6000;
+const WD_WAIT_MS = 4000;
+const WD_BATCH = 50;
+
+// Géneros de los discos de Deezer (son pocos y generales), con el nombre que usa la web
+const DEEZER_GENRES = new Map([
+  [132, 'pop'], [116, 'hip-hop'], [122, 'reggaeton'], [152, 'rock'], [113, 'dance'], [165, 'rnb'], [85, 'alternative'], [106, 'electronic'], [466, 'folk'],
+  [144, 'reggae'], [129, 'jazz'], [67, 'salsa'], [98, 'classical'], [464, 'metal'], [169, 'soul'], [153, 'blues'], [71, 'cumbia'], [197, 'latin'],
+]);
+// De dónde han salido los géneros de un artista; null si no ha contestado nadie
+type TagSource = 'musicbrainz' | 'wikidata' | 'deezer' | null;
 
 export interface ArtistResult {
   name: string;
@@ -132,6 +144,7 @@ export class MusicService implements OnModuleInit {
     private readonly mb: MusicBrainzClient,
     private readonly lb: ListenBrainzClient,
     private readonly wiki: WikipediaClient,
+    private readonly wikidata: WikidataClient,
   ) {
     this.lastfmKey = config.get<string>('LASTFM_API_KEY') || undefined;
   }
@@ -305,11 +318,12 @@ export class MusicService implements OnModuleInit {
   async artist(requested: string): Promise<ArtistInfo> {
     const name = await this.solo(requested);
     const a = await this.dzArtist(name);
-    const [tracks, albums, similar, mb] = await Promise.all([
+    const [tracks, albums, similar, mb, { tags }] = await Promise.all([
       this.dzTop(a, 10),
       this.dzAlbums(a),
       this.dzRelated(a, 9),
       this.artistMb(a.name).catch(() => ({ mbid: null, tags: [] }) as MbArtist),
+      this.artistTags(a),
     ]);
     const bio = mb.mbid ? await this.artistBio(mb.mbid).catch(() => null) : null;
     return {
@@ -319,7 +333,7 @@ export class MusicService implements OnModuleInit {
       url: a.link,
       bio,
       // Los mismos géneros que se pueden elegir en el test (sin países, décadas, etc.)
-      tags: listedGenres(mb.tags.map((t) => t.name)),
+      tags: listedGenres(tags.map((t) => canonicalTag(t.name))),
       topTracks: tracks.map((t) => ({ name: t, listeners: 0 })),
       topAlbums: albums.slice(0, 8).map((al) => ({ name: al.name, artist: a.name, image: al.image })),
       similar: await this.onlySolo(similar.filter((s) => new Set(withoutCollabs(similar.map((x) => x.name), [a.name])).has(s.name))),
@@ -329,8 +343,8 @@ export class MusicService implements OnModuleInit {
   // Ficha corta: nombre corregido, fans y etiquetas principales
   async artistBrief(name: string): Promise<{ name: string; listeners: number; tags: string[] }> {
     const a = await this.dzArtist(name);
-    const mb = await this.artistMb(a.name).catch(() => ({ mbid: null, tags: [] }) as MbArtist);
-    return { name: a.name, listeners: a.fans, tags: mb.tags.map((t) => t.name) };
+    const { tags } = await this.artistTags(a);
+    return { name: a.name, listeners: a.fans, tags: tags.map((t) => t.name) };
   }
 
   // El artista con ese nombre exacto (sin contar tildes ni mayúsculas) y más fans ("rosalia" → ROSALÍA)
@@ -354,9 +368,13 @@ export class MusicService implements OnModuleInit {
       .slice(0, limit);
   }
 
+  private dzAlbumList(a: DzArtist): Promise<Json> {
+    return this.cached(`dz:albums:${a.id}`, DAY, () => this.deezer.get<Json>(`/artist/${a.id}/albums`, { limit: '100' }));
+  }
+
   // Sus discos ordenados por fans, sin repetir ediciones ("Deluxe", "Remastered"...) ni sencillos
   private async dzAlbums(a: DzArtist): Promise<AlbumResult[]> {
-    const data = await this.cached(`dz:albums:${a.id}`, DAY, () => this.deezer.get<Json>(`/artist/${a.id}/albums`, { limit: '100' }));
+    const data = await this.dzAlbumList(a);
     const best = new Map<string, Json>();
     for (const al of (data.data ?? []) as Json[]) {
       if (!al.title || al.record_type === 'single') continue;
@@ -381,6 +399,12 @@ export class MusicService implements OnModuleInit {
 
   private readonly mbWaiting = new Map<string, { name: string; stale: MbArtist | null; done: ((v: MbArtist | Error) => void)[] }>();
   private mbTimer: NodeJS.Timeout | null = null;
+  private mbBusy = false;
+
+  // MusicBrainz ha fallado hace poco: puede faltar el género de algunos artistas
+  get degraded(): boolean {
+    return this.mb.troubled;
+  }
 
   private async artistMb(name: string): Promise<MbArtist> {
     const key = `mb:artist:${normalizeName(name) || name.trim().toLowerCase()}`;
@@ -393,19 +417,35 @@ export class MusicService implements OnModuleInit {
       return storedValue!;
     }
     return new Promise<MbArtist>((resolve, reject) => {
+      // Si tarda demasiado, quien pregunta sigue sin géneros; la respuesta se guarda igual para la próxima vez
+      const timer = setTimeout(() => (storedValue ? resolve(storedValue) : reject(new Error('MusicBrainz tarda demasiado'))), MB_WAIT_MS);
       const entry = this.mbWaiting.get(key) ?? { name, stale: storedValue, done: [] };
-      entry.done.push((v) => (v instanceof Error ? reject(v) : resolve(v)));
+      entry.done.push((v) => {
+        clearTimeout(timer);
+        if (v instanceof Error) reject(v);
+        else resolve(v);
+      });
       this.mbWaiting.set(key, entry);
-      if (!this.mbTimer) this.mbTimer = setTimeout(() => void this.flushMb(), 40);
+      this.planMb();
     });
   }
 
+  // De una en una: mientras se espera respuesta se van juntando más artistas para la siguiente consulta
+  private planMb() {
+    if (this.mbBusy || this.mbTimer || this.mbWaiting.size === 0) return;
+    this.mbTimer = setTimeout(() => {
+      this.mbTimer = null;
+      this.mbBusy = true;
+      void this.flushMb().finally(() => {
+        this.mbBusy = false;
+        this.planMb();
+      });
+    }, 40);
+  }
+
   private async flushMb() {
-    this.mbTimer = null;
     const batch = [...this.mbWaiting.entries()].slice(0, BATCH);
     batch.forEach(([key]) => this.mbWaiting.delete(key));
-    if (this.mbWaiting.size) this.mbTimer = setTimeout(() => void this.flushMb(), 0);
-    if (!batch.length) return;
     try {
       const data = await this.mb.get('/artist', { query: batch.map(([, e]) => `artist:${quote(e.name)}`).join(' OR '), limit: '100' });
       for (const [key, entry] of batch) {
@@ -420,14 +460,59 @@ export class MusicService implements OnModuleInit {
         entry.done.forEach((d) => d(value));
       }
     } catch (err) {
-      this.logger.warn(`MusicBrainz: ${(err as Error).message}`);
+      this.logger.debug(`MusicBrainz: ${(err as Error).message}`);
       for (const [, entry] of batch) entry.done.forEach((d) => d(entry.stale ?? new BadGatewayException('El servicio de música no responde. Prueba de nuevo en un momento.')));
     }
   }
 
-  // Etiquetas de un artista con su peso (la principal vale 100)
-  async artistTopTags(name: string): Promise<Tag[]> {
-    return (await this.artistMb(name)).tags;
+  // ---- Géneros de un artista: MusicBrainz y Wikidata a la vez ----
+
+  // MusicBrainz es el más completo. Si falla, tarda o no tiene géneros, valen los de Wikidata, que se piden al
+  // mismo tiempo para no esperar dos veces; y si tampoco, los de sus discos en Deezer.
+  private async artistTags(a: DzArtist): Promise<{ tags: Tag[]; source: TagSource }> {
+    const backup = Promise.race([this.artistWd(a.id).catch(() => [] as string[]), new Promise<string[]>((r) => setTimeout(() => r([]), WD_WAIT_MS))]);
+    const mb = await this.artistMb(a.name).catch(() => null);
+    if (mb?.tags.length) return { tags: mb.tags, source: 'musicbrainz' };
+    const wd = await backup;
+    if (wd.length) return { tags: wd.map((name) => ({ name, count: 100 })), source: 'wikidata' };
+    const dz = await this.deezerGenres(a).catch(() => [] as Tag[]);
+    return { tags: dz, source: dz.length ? 'deezer' : null };
+  }
+
+  private readonly wdWaiting = new Map<number, ((v: string[] | Error) => void)[]>();
+  private wdBusy = false;
+
+  // Como con MusicBrainz, los que se piden a la vez van juntos en una consulta
+  private async artistWd(id: number): Promise<string[]> {
+    return this.cached(`wd:artist:${id}`, WEEK, () =>
+      new Promise<string[]>((resolve, reject) => {
+        this.wdWaiting.set(id, [...(this.wdWaiting.get(id) ?? []), (v) => (v instanceof Error ? reject(v) : resolve(v))]);
+        if (this.wdBusy) return;
+        this.wdBusy = true;
+        setTimeout(() => void this.flushWd(), 40);
+      }),
+    );
+  }
+
+  private async flushWd() {
+    while (this.wdWaiting.size) {
+      const batch = [...this.wdWaiting.entries()].slice(0, WD_BATCH);
+      batch.forEach(([id]) => this.wdWaiting.delete(id));
+      const found = await this.wikidata.genres(batch.map(([id]) => id)).catch((err: Error) => err);
+      batch.forEach(([id, done]) => done.forEach((d) => d(found instanceof Error ? found : (found.get(id) ?? []))));
+    }
+    this.wdBusy = false;
+  }
+
+  // Los géneros que más se repiten en sus discos
+  private async deezerGenres(a: DzArtist): Promise<Tag[]> {
+    const data = await this.dzAlbumList(a);
+    const counts = new Map<string, number>();
+    for (const al of (data.data ?? []) as Json[]) {
+      const tag = DEEZER_GENRES.get(Number(al.genre_id));
+      if (tag) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    return tagsOf([...counts].map(([name, count]) => ({ name, count }))).filter((t) => t.count >= 30).slice(0, 3);
   }
 
   // Biografía de Wikipedia (en español si existe), a través del enlace a Wikidata de MusicBrainz
@@ -443,10 +528,17 @@ export class MusicService implements OnModuleInit {
     });
   }
 
-  // Deja solo los artistas que de verdad son de ese género (ver isOfGenre)
+  // Deja solo los artistas que de verdad son de ese género (ver isOfGenre). Los que no se han podido
+  // comprobar se quedan: la lista de la que vienen ya es de ese género.
   async onlyGenreArtists(names: string[], tag: string): Promise<string[]> {
-    const tags = await Promise.all(names.map((n) => this.artistTopTags(n).catch(() => [] as Tag[])));
-    return names.filter((_, i) => isOfGenre(tags[i], tag));
+    const found = await Promise.all(names.map((n) => this.dzArtist(n).then((a) => this.artistTags(a)).catch(() => null)));
+    const t = tag.toLowerCase();
+    return names.filter((_, i) => {
+      const f = found[i];
+      // Los géneros de Deezer son demasiado generales para descartar a nadie
+      if (!f || f.source === null || f.source === 'deezer') return true;
+      return f.source === 'wikidata' ? f.tags.some((x) => canonicalTag(x.name).includes(t)) : isOfGenre(f.tags, tag);
+    });
   }
 
   // ---- Consultas que usa el motor de recomendaciones ----
@@ -459,8 +551,17 @@ export class MusicService implements OnModuleInit {
   }
 
   // Artistas de un género por relevancia en MusicBrainz (página 1 = los más etiquetados), ya comprobados
+  // Si MusicBrainz no responde y no hay nada guardado, los de las canciones populares del género en ListenBrainz.
   async tagArtistsPage(tag: string, page: number, limit: number): Promise<string[]> {
-    const found = await this.tagArtists(tag, page, limit);
+    let found: { name: string; tags: Tag[] }[];
+    try {
+      found = await this.tagArtists(tag, page, limit);
+    } catch (err) {
+      if (page !== 1) throw err;
+      const names = [...new Set((await this.tagTopTracks(tag, 40)).map((t) => t.artist))].slice(0, limit);
+      if (names.length === 0) throw err;
+      return this.genreSolo(names);
+    }
     return this.genreSolo(found.filter((a) => isOfGenre(a.tags, tag)).map((a) => a.name));
   }
 
@@ -729,7 +830,7 @@ export class MusicService implements OnModuleInit {
       value = await fetcher();
     } catch (err) {
       if (err instanceof HttpException) throw err;
-      this.logger.warn(`${key}: ${(err as Error).message}${stored ? ' (se usa lo guardado)' : ''}`);
+      if (!(err instanceof RestingError)) this.logger.warn(`${key}: ${(err as Error).message}${stored ? ' (se usa lo guardado)' : ''}`);
       if (stored) return (stored.value as { v: T }).v;
       throw new BadGatewayException('El servicio de música no responde. Prueba de nuevo en un momento.');
     }
