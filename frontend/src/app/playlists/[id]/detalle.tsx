@@ -148,6 +148,11 @@ export function Detalle({ playlist, favorites, exporting = false }: { playlist: 
         <button type="button" disabled={items.length === 0} aria-expanded={panel === "exportar"} onClick={() => setPanel(panel === "exportar" ? null : "exportar")} className={`${ghost} flex items-center gap-2`}>
           <IconoExportar /> Exportar
         </button>
+        {items.length > 0 && (
+          <Link href={`/importar?playlist=${playlist.id}`} className={ghost}>
+            Pasar a mis gustos
+          </Link>
+        )}
         <button type="button" aria-expanded={panel === "anadir"} onClick={() => setPanel(panel === "anadir" ? null : "anadir")} className={ghost}>
           Añadir canciones
         </button>
