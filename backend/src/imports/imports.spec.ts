@@ -62,4 +62,27 @@ describe('pickSeeds', () => {
   it('con pocos gustos caben tres me gusta', () => {
     expect(pickSeeds([taste('a', 'MANUAL')], ['l1', 'l2', 'l3', 'l4', 'A'], 10)).toEqual(['a', 'l1', 'l2', 'l3']);
   });
+  it('géneros de una lista: los que comparten más artistas, sin etiquetas que no son estilos', async () => {
+    const tags: Record<string, string[]> = {
+      'La Paloma': ['indie', 'spanish', 'indie rock', 'pop'],
+      'Carolina Durante': ['Indie Rock', 'punk', 'seen live', 'indie'],
+      'Error 97': ['punk', 'indie rock'],
+      Raro: ['a', '2000s', 'seen live', 'all', 'x', 'shoegaze'],
+    };
+    const music = {
+      artistBrief: async (name: string) => {
+        if (!tags[name]) throw new BadGatewayException();
+        return { name, listeners: 1, tags: tags[name] };
+      },
+    } as unknown as MusicService;
+    const r = await new ImportsService(music).genres([
+      { name: 'La Paloma', count: 22 },
+      { name: 'Carolina Durante', count: 18 },
+      { name: 'Error 97', count: 14 },
+      { name: 'Raro', count: 1 },
+      { name: 'Falla', count: 1 },
+    ]);
+    expect(r.map((g) => `${g.name}:${g.count}`)).toEqual(['indie rock:3', 'indie:2', 'punk:2', 'pop:1']);
+    expect(r.every((g) => g.kind === 'GENRE')).toBe(true);
+  });
 });

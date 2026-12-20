@@ -145,6 +145,14 @@ describe('listas y errores', () => {
     // TuneMyMusic
     expect(T(await readImportFiles([f('Track name,Artist name,Album,Playlist name,Type,ISRC\nAlison,Slowdive,S,P,Playlist,X\n', 'My Spotify Library.csv')]))).toEqual(['Slowdive/Alison:1']);
   });
+  it('.txt con "Artista - Canción" por línea (TuneMyMusic y nuestro Exportar)', async () => {
+    const r = await readImportFiles([f('\uFEFFLa Paloma - Bravo Murillo\r\nError 97 - La hostia del siglo\r\nCarolina Durante - Aaaaaa#$!&\r\n\r\nError 97 - La hostia del siglo\r\n2. Biznaga – El Entusiasmo\r\nTyler, The Creator - Earfquake - Live\r\n', 'My_Spotify_Library.txt')]);
+    expect(r.service).toBe('LIST');
+    expect(T(r)).toEqual(['Error 97/La hostia del siglo:2', 'La Paloma/Bravo Murillo:1', 'Carolina Durante/Aaaaaa#$!&:1', 'Biznaga/El Entusiasmo:1', 'Tyler, The Creator/Earfquake - Live:1']);
+    expect(A(r)[0]).toBe('Error 97:2');
+    // Un texto que no es una lista de canciones sigue sin reconocerse
+    await expect(readImportFiles([f('hola\nesto no es\nuna lista - de nada\n', 'notas.txt')])).rejects.toThrow('No reconocemos');
+  });
   it('errores claros', async () => {
     const z = zip([['Spotify Account Data/YourLibrary.json', JSON.stringify({ tracks: [] })]]);
     await expect(readImportFiles([f('hola', 'x.zip')])).rejects.toThrow('dañado');

@@ -1,7 +1,7 @@
 // Piezas comunes para importar gustos: recuento, lector de .zip y de CSV. Todo en el navegador.
 
 export interface ImportItem {
-  kind: "ARTIST" | "TRACK";
+  kind: "ARTIST" | "TRACK" | "GENRE";
   name: string;
   artistName?: string;
   count: number;

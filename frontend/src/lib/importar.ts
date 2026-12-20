@@ -49,7 +49,7 @@ export async function readImportFiles(files: File[]): Promise<ImportResult & { s
     throw new Error(
       hadZip || found.some((f) => fileKind(f.path) !== null)
         ? "Esos archivos no tienen canciones o escuchas."
-        : "No reconocemos ese archivo. Comprueba que es de música y que tiene una columna con el artista.",
+        : "No reconocemos ese archivo. Comprueba que es de música y que tiene una columna con el artista o una canción por línea («Artista - Canción»).",
     );
   }
   return { ...result, service };

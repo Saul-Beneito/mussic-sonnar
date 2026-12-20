@@ -65,6 +65,10 @@ const ImportSchema = z.object({
   source: z.enum(['MANUAL', 'LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']).default('MANUAL'),
 });
 
+const GenresSchema = z.object({
+  artists: z.array(z.object({ name: text, count: z.number().min(0).max(1e9) })).min(1, 'Elige al menos un artista').max(50, 'Como mucho 50 artistas'),
+});
+
 const ResolveSchema = z.object({
   lines: z.array(z.string().trim().min(1).max(300)).min(1, 'Escribe al menos un artista o una canción').max(60, 'Como mucho 60 líneas cada vez'),
 });
@@ -224,6 +228,14 @@ export class MeController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   importResolve(@Body({ schema: ResolveSchema }) body: z.infer<typeof ResolveSchema>) {
     return this.imports.resolve(body.lines);
+  }
+
+  // Los géneros de los artistas de una lista importada o de una playlist (no guarda nada)
+  @Post('import/genres')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  importGenres(@Body({ schema: GenresSchema }) body: z.infer<typeof GenresSchema>) {
+    return this.imports.genres(body.artists).then((found) => ({ found }));
   }
 
   // Guarda de una vez el test de gustos hecho sin cuenta o lo elegido al importar. Lo que ya estaba guardado no se duplica.

@@ -229,6 +229,20 @@ function addPlaylist(t: Tally, text: string): boolean {
   return true;
 }
 
+// ---- .txt con una canción por línea: "Artista - Canción" (TuneMyMusic, el botón Exportar de Mussic Sonnar) ----
+
+function addDashLines(t: Tally, text: string): boolean {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\uFEFF/, "").replace(/^\s*(?:\d{1,4}[.)]\s+|[-*•]\s+)/, "").trim())
+    .filter(Boolean);
+  const songs = lines.map((l) => splitArtistTrack(l.replace(/\s[–—]\s/, " - ")));
+  // Solo si casi todo el archivo tiene esa forma: si no, no es una lista de canciones
+  if (lines.length === 0 || songs.filter(Boolean).length < lines.length * 0.6) return false;
+  for (const s of songs) if (s) t.add(s[0], s[1] || null, 1);
+  return true;
+}
+
 // ---- Todo junto ----
 
 export interface MusicFile {
@@ -284,6 +298,7 @@ export function readMusicFiles(files: MusicFile[]): { tally: Tally; service: Ser
       if (kind !== "youtube-library" && addAppleCsv(t, f.text)) note("APPLE");
       else if (addYoutubeLibrary(t, f.text)) note("YOUTUBE");
       else if (!kind && addPlaylist(t, f.text)) note("LIST");
+      else if (!kind && addDashLines(t, f.text)) note("LIST");
     }
   });
   const service = [...services.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "LIST";

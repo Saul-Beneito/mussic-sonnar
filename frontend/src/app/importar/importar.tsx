@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ButtonLink, inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
+import { genreLabel } from "@/lib/genres";
 import { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, MAX_LISTENS, listenBatches, parseLines, readImportFiles, type ImportItem, type Listen, type Service } from "@/lib/importar";
-import { SOURCE_LABEL, itemKey, type ImportSource, type ListenSummary, type Taste } from "@/lib/types";
+import { SOURCE_LABEL, itemKey, type ImportSource, type ListenSummary, type PlaylistFull, type Taste } from "@/lib/types";
 
 type Method = "FILE" | "LASTFM" | "LIST";
 type Source = ImportSource;
@@ -27,6 +28,37 @@ const ghost = "rounded-full border border-line px-5 py-2.5 text-sm hover:border-
 const SINGULAR: Record<string, string> = { puntos: "punto", escuchas: "escucha", canciones: "canción" };
 const keyOf = (i: ImportItem) => `${i.kind}|${itemKey(i.name, i.artistName)}`;
 
+type Kind = ImportItem["kind"];
+// Qué se puede guardar: se elige uno, dos o los tres
+const KINDS: { kind: Kind; title: string; text: string }[] = [
+  { kind: "ARTIST", title: "Artistas", text: "Quién canta o toca" },
+  { kind: "TRACK", title: "Canciones", text: "Temas concretos" },
+  { kind: "GENRE", title: "Géneros", text: "Los estilos de esos artistas" },
+];
+const DEFAULT_GENRES = 5;
+const MAX_LIST_ARTISTS = 25;
+type GenreState = "loading" | "ready" | "error";
+
+// Una playlist de Mussic Sonnar, como si fuera una lista importada: artistas por número de canciones
+function fromPlaylist(p: PlaylistFull): Found {
+  const artists = new Map<string, ImportItem>();
+  for (const i of p.items) {
+    const k = i.artistName.toLowerCase();
+    const a = artists.get(k) ?? { kind: "ARTIST" as const, name: i.artistName, count: 0 };
+    a.count += 1;
+    artists.set(k, a);
+  }
+  const tracks = p.items.map((i) => ({ kind: "TRACK" as const, name: i.name, artistName: i.artistName, count: 1 }));
+  return {
+    source: "LIST",
+    playlist: p.name,
+    items: [...[...artists.values()].sort((a, b) => b.count - a.count).slice(0, MAX_LIST_ARTISTS), ...tracks.slice(0, MAX_LINES)],
+    missing: [],
+    unit: "canciones",
+    listens: [],
+  };
+}
+
 interface Found {
   source: Source;
   items: ImportItem[];
@@ -36,9 +68,11 @@ interface Found {
   // Escuchas que se pueden guardar: leídas del archivo, o en la cuenta de la que se buscaron
   listens: Listen[];
   account?: { user: string; period: string };
+  // Si viene de una playlist de la web, su nombre
+  playlist?: string;
 }
 
-export function Importar({ tastes, listens }: { tastes: Taste[]; listens: ListenSummary["sources"] }) {
+export function Importar({ tastes, listens, playlist = null }: { tastes: Taste[]; listens: ListenSummary["sources"]; playlist?: PlaylistFull | null }) {
   const router = useRouter();
   const [method, setMethod] = useState<Method>("FILE");
   const [found, setFound] = useState<Found | null>(null);
@@ -48,6 +82,10 @@ export function Importar({ tastes, listens }: { tastes: Taste[]; listens: Listen
   const [done, setDone] = useState<{ added: number; already: number; skipped: number; listens: number; listensError: string | null } | null>(null);
   // Guardar las escuchas solo si lo pide
   const [keep, setKeep] = useState(false);
+  // Qué tipos se guardan y cómo va la búsqueda de géneros
+  const [kinds, setKinds] = useState<Set<Kind>>(new Set(KINDS.map((k) => k.kind)));
+  const [genres, setGenres] = useState<GenreState>("loading");
+  const asked = useRef(0);
   const top = useRef<HTMLDivElement>(null);
 
   const saved = new Set(tastes.map((t) => `${t.kind}|${itemKey(t.name, t.artistName)}`));
@@ -76,11 +114,41 @@ export function Importar({ tastes, listens }: { tastes: Taste[]; listens: Listen
         .filter((i) => i.kind === kind && !saved.has(keyOf(i)))
         .slice(0, f.source === "LIST" ? MAX_LINES : max)
         .map(keyOf);
+    const first = [...pick("ARTIST", DEFAULT_ARTISTS), ...pick("TRACK", DEFAULT_TRACKS)].slice(0, MAX_LINES);
     setFound(f);
     setKeep(false);
-    setSelected(new Set([...pick("ARTIST", DEFAULT_ARTISTS), ...pick("TRACK", DEFAULT_TRACKS)].slice(0, MAX_LINES)));
+    setKinds(new Set(KINDS.map((k) => k.kind)));
+    setSelected(new Set(first));
     toTop();
+    void findGenres(f, first.length);
   }
+
+  // Los géneros salen de los artistas encontrados; llegan después y se añaden a la lista
+  async function findGenres(f: Found, chosen: number) {
+    const id = ++asked.current;
+    const artists = f.items.filter((i) => i.kind === "ARTIST").slice(0, MAX_LIST_ARTISTS);
+    if (artists.length === 0) return setGenres("ready");
+    setGenres("loading");
+    try {
+      const r = await api<{ found: ImportItem[] }>("/me/import/genres", { body: { artists: artists.map(({ name, count }) => ({ name, count })) } });
+      if (id !== asked.current) return;
+      const free = r.found.filter((g) => !saved.has(keyOf(g)));
+      setFound((cur) => (cur ? { ...cur, items: [...cur.items.filter((i) => i.kind !== "GENRE"), ...r.found] } : cur));
+      setSelected((cur) => new Set([...cur, ...free.slice(0, Math.max(0, Math.min(DEFAULT_GENRES, MAX_LINES - chosen))).map(keyOf)]));
+      setGenres("ready");
+    } catch {
+      if (id === asked.current) setGenres("error");
+    }
+  }
+
+  // Desde una playlist (botón «Pasar a mis gustos»): se abre ya para elegir
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!playlist || opened.current) return;
+    opened.current = true;
+    review(fromPlaylist(playlist));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playlist]);
 
   // El servicio se reconoce por el propio archivo, se haya elegido el que se haya elegido
   const fromFiles = (files: File[]) =>
@@ -112,7 +180,7 @@ export function Importar({ tastes, listens }: { tastes: Taste[]; listens: Listen
   const save = () =>
     run(async () => {
       const f = found!;
-      const chosen = f.items.filter((i) => selected.has(keyOf(i)));
+      const chosen = f.items.filter((i) => kinds.has(i.kind) && selected.has(keyOf(i)));
       const { imported, skipped } = chosen.length
         ? await api<{ imported: number; skipped: number }>("/me/import", {
             body: { tastes: chosen.map(({ kind, name, artistName }) => ({ kind, name, artistName })), source: f.source },
@@ -164,6 +232,10 @@ export function Importar({ tastes, listens }: { tastes: Taste[]; listens: Listen
           saved={saved}
           selected={selected}
           setSelected={setSelected}
+          kinds={kinds}
+          setKinds={setKinds}
+          genres={genres}
+          onRetryGenres={() => found && void findGenres(found, selected.size)}
           keep={keep}
           setKeep={setKeep}
           busy={busy}
@@ -431,6 +503,10 @@ function Revisar({
   saved,
   selected,
   setSelected,
+  kinds,
+  setKinds,
+  genres,
+  onRetryGenres,
   keep,
   setKeep,
   busy,
@@ -442,6 +518,10 @@ function Revisar({
   saved: Set<string>;
   selected: Set<string>;
   setSelected: (s: Set<string>) => void;
+  kinds: Set<Kind>;
+  setKinds: (k: Set<Kind>) => void;
+  genres: GenreState;
+  onRetryGenres: () => void;
   keep: boolean;
   setKeep: (on: boolean) => void;
   busy: boolean;
@@ -449,10 +529,14 @@ function Revisar({
   onSave: () => void;
   onBack: () => void;
 }) {
-  const groups = [
-    { kind: "ARTIST" as const, title: "Artistas" },
-    { kind: "TRACK" as const, title: "Canciones" },
-  ].map((g) => ({ ...g, items: found.items.filter((i) => i.kind === g.kind) }));
+  const groups = KINDS.filter((k) => kinds.has(k.kind)).map((g) => ({ ...g, items: found.items.filter((i) => i.kind === g.kind) }));
+  // Solo cuenta lo marcado de los tipos elegidos
+  const count = found.items.filter((i) => kinds.has(i.kind) && selected.has(keyOf(i))).length;
+  const flip = (k: Kind) => {
+    const next = new Set(kinds);
+    if (!next.delete(k)) next.add(k);
+    setKinds(next);
+  };
   const toggle = (k: string) => {
     const next = new Set(selected);
     if (!next.delete(k)) next.add(k);
@@ -467,8 +551,24 @@ function Revisar({
   return (
     <section>
       <p className="text-xs tracking-[0.14em] text-accent-soft uppercase">{SOURCE_LABEL[found.source]}</p>
-      <h2 className="mt-1 text-2xl font-semibold tracking-tight">Elige qué añadir</h2>
+      <h2 className="mt-1 text-2xl font-semibold tracking-tight">{found.playlist ? `Pasar «${found.playlist}» a tus gustos` : "Elige qué añadir"}</h2>
       <p className="mt-2 text-sm text-muted">{found.unit ? "Están ordenados de más a menos. " : ""}Marca los que quieras usar para tus recomendaciones.</p>
+
+      <fieldset className="mt-6">
+        <legend className="mb-2 text-sm font-medium">Qué guardar en tus gustos</legend>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {KINDS.map((k) => (
+            <label key={k.kind} className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-sm transition ${kinds.has(k.kind) ? "border-accent bg-accent/15" : "border-line bg-surface hover:border-accent/60"}`}>
+              <input type="checkbox" checked={kinds.has(k.kind)} onChange={() => flip(k.kind)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+              <span>
+                <span className="block font-medium">{k.title}</span>
+                <span className="block text-xs text-muted">{k.text}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {kinds.size === 0 && <p className="mt-2 text-sm text-muted">Marca al menos uno para poder guardar.</p>}
+      </fieldset>
 
       {found.missing.length > 0 && (
         <p className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
@@ -477,6 +577,26 @@ function Revisar({
       )}
 
       {groups.map((g) => {
+        if (g.kind === "GENRE" && g.items.length === 0)
+          return (
+            <div key={g.kind} className="mt-8">
+              <h3 className="mb-3 text-sm font-medium">{g.title}</h3>
+              {genres === "loading" ? (
+                <p className="text-sm text-muted" aria-live="polite">
+                  Buscando los géneros de tus artistas…
+                </p>
+              ) : genres === "error" ? (
+                <p role="alert" className="text-sm text-muted">
+                  No hemos podido sacar los géneros ahora.{" "}
+                  <button type="button" onClick={onRetryGenres} className="text-accent-soft hover:underline">
+                    Probar otra vez
+                  </button>
+                </p>
+              ) : (
+                <p className="text-sm text-muted">No hemos encontrado géneros para estos artistas.</p>
+              )}
+            </div>
+          );
         if (g.items.length === 0) return null;
         const free = g.items.filter((i) => !saved.has(keyOf(i)));
         const all = free.length > 0 && free.every((i) => selected.has(keyOf(i)));
@@ -501,10 +621,12 @@ function Revisar({
                     <label className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${have ? "opacity-50" : "cursor-pointer hover:bg-surface"}`}>
                       <input type="checkbox" checked={have || selected.has(k)} disabled={have} onChange={() => toggle(k)} className="h-4 w-4 shrink-0 accent-[var(--accent)]" />
                       <span className="min-w-0 flex-1 truncate">
-                        {i.name}
+                        {i.kind === "GENRE" ? genreLabel(i.name) : i.name}
                         {i.artistName && <span className="text-muted"> · {i.artistName}</span>}
                       </span>
-                      <span className="shrink-0 text-xs text-muted tabular-nums">{have ? "Ya lo tienes" : found.unit ? `${i.count} ${i.count === 1 ? SINGULAR[found.unit] : found.unit}` : ""}</span>
+                      <span className="shrink-0 text-xs text-muted tabular-nums">
+                        {have ? "Ya lo tienes" : i.kind === "GENRE" ? `${i.count} ${i.count === 1 ? "artista" : "artistas"}` : found.unit ? `${i.count} ${i.count === 1 ? SINGULAR[found.unit] : found.unit}` : ""}
+                      </span>
                     </label>
                   </li>
                 );
@@ -532,9 +654,10 @@ function Revisar({
       )}
 
       <div className="sticky bottom-16 z-10 mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-background/95 p-4 backdrop-blur lg:bottom-4">
-        <button type="button" disabled={busy || (selected.size === 0 && !keep) || selected.size > MAX_LINES} onClick={onSave} className={primary}>
-          {busy ? "Guardando…" : selected.size === 0 && keep ? "Guardar mis escuchas" : `Añadir ${selected.size} a mis gustos`}
+        <button type="button" disabled={busy || (count === 0 && !keep) || count > MAX_LINES} onClick={onSave} className={primary}>
+          {busy ? "Guardando…" : count === 0 && keep ? "Guardar mis escuchas" : `Añadir ${count} a mis gustos`}
         </button>
+        {count > MAX_LINES && <p className="text-sm text-muted">Como mucho {MAX_LINES} cada vez: quita {count - MAX_LINES}.</p>}
         <button type="button" disabled={busy} onClick={onBack} className={ghost}>
           Volver
         </button>
