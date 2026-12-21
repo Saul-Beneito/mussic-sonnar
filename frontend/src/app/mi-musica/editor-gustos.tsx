@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
+import { olvidar } from "@/lib/guardados";
 import { artistHref, itemKey, type SearchResults, type Taste, type TasteKind } from "@/lib/types";
 
 interface Option {
@@ -84,6 +85,7 @@ export function EditorGustos({ initial }: { initial: Taste[] }) {
       setItems((list) => (list.some((t) => t.id === item.id) ? list : [...list, item]));
       setQuery("");
       setOpen(false);
+      olvidar("tastes");
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -94,6 +96,7 @@ export function EditorGustos({ initial }: { initial: Taste[] }) {
     setItems((list) => list.filter((x) => x.id !== t.id));
     try {
       await api(`/me/tastes/${t.id}`, { method: "DELETE" });
+      olvidar("tastes");
       router.refresh();
     } catch (err) {
       setItems((list) => [...list, t]);
@@ -108,6 +111,7 @@ export function EditorGustos({ initial }: { initial: Taste[] }) {
       await api("/me/tastes/all", { method: "DELETE" });
       setItems([]);
       setConfirmAll(false);
+      olvidar("tastes");
       router.refresh();
     } catch (err) {
       setError((err as Error).message);

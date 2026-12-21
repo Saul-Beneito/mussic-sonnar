@@ -119,7 +119,7 @@ export function EnVivo({ initial, favorites, mas }: { initial: Progress; favorit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, done, failed]);
 
-  const favoriteIds: Record<string, string> = Object.fromEntries(favorites.filter((f) => f.kind === "ARTIST").map((f) => [f.name.toLowerCase(), f.id]));
+  const favoriteIds: Record<string, string> = Object.fromEntries(favorites.filter((f) => f.kind === "ARTIST").map((f) => [itemKey(f.name), f.id]));
   const favId = (kind: string, artist: string, name: string) =>
     favorites.find((f) => f.kind === kind && itemKey(f.name, f.artistName) === itemKey(name, artist))?.id ?? null;
   const delDia = data.modes.descubrimiento.find((r) => r.emerging) ?? data.modes.descubrimiento[0];

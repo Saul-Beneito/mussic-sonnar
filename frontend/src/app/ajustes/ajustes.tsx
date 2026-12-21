@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { olvidarSesion } from "@/components/boton-guardar";
 import { inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import type { User } from "@/lib/types";
@@ -116,6 +117,7 @@ export function Ajustes({ user, learnFromLikes }: { user: User; learnFromLikes: 
   function logout() {
     run("logout", async () => {
       await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+      olvidarSesion();
       router.push("/");
       router.refresh();
     });
@@ -127,6 +129,7 @@ export function Ajustes({ user, learnFromLikes }: { user: User; learnFromLikes: 
     run("delete", async () => {
       try {
         await api("/auth/me", { method: "DELETE", body: { password: pwd } });
+        olvidarSesion();
         router.push("/");
         router.refresh();
       } catch (err) {

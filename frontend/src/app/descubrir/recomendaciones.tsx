@@ -6,7 +6,7 @@ import { BotonGuardar } from "@/components/boton-guardar";
 import { SugerenciasTras } from "@/components/sugerencias-tras";
 import { Tabs } from "@/components/tabs";
 import { ArtistTile } from "@/components/ui";
-import type { Mode, Recommendation } from "@/lib/types";
+import { itemKey, type Mode, type Recommendation } from "@/lib/types";
 
 const modes: { id: Mode; label: string; description: string }[] = [
   { id: "parecidos", label: "Parecidos", description: "Artistas muy cercanos a lo que ya te gusta." },
@@ -55,7 +55,7 @@ export function Recomendaciones({
               name={rec.name}
               subtitle={rec.reason}
               badge={`${rec.score}% afinidad`}
-              action={<BotonGuardar list="favorites" kind="ARTIST" name={rec.name} savedId={favoriteIds[rec.name.toLowerCase()] ?? null} loggedIn size="sm" />}
+              action={<BotonGuardar list="favorites" kind="ARTIST" name={rec.name} savedId={favoriteIds[itemKey(rec.name)] ?? null} loggedIn size="sm" />}
             />
             <SugerenciasTras kind="ARTIST" name={rec.name} />
           </Fragment>
