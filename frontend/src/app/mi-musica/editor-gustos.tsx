@@ -176,7 +176,7 @@ export function EditorGustos({ initial }: { initial: Taste[] }) {
         </p>
       )}
 
-      <div className="mt-8 grid gap-8 md:grid-cols-3">
+      <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-3">
         {groups.map((g) => {
           const list = items.filter((t) => t.kind === g.kind);
           return (

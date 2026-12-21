@@ -63,7 +63,7 @@ export async function ArtistaLastfm({ name }: { name: string }) {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SugerenciasTras kind="ARTIST" name={artist.name} layout="block" anywhere />
       </div>
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 pt-10 sm:px-6 lg:grid-cols-[1.3fr_1fr]">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-12 px-4 pt-10 sm:px-6 lg:grid-cols-[1.3fr_1fr]">
         <div className="space-y-10">
           <section>
             <SectionTitle>Sobre el artista</SectionTitle>

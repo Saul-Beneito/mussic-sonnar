@@ -135,7 +135,7 @@ export function Ajustes({ user, learnFromLikes }: { user: User; learnFromLikes: 
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card title="Datos de la cuenta">
         <form className="space-y-4" onSubmit={saveProfile}>
           <div>

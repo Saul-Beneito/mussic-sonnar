@@ -255,7 +255,7 @@ export function Importar({ tastes, listens, playlist = null }: { tastes: Taste[]
       ) : (
         <>
           <SoloMusica />
-          <div role="tablist" aria-label="De dónde importar" className="grid gap-3 sm:grid-cols-3">
+          <div role="tablist" aria-label="De dónde importar" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {METHODS.map((m) => (
               <button
                 key={m.id}
@@ -444,7 +444,7 @@ function DesdeLastfm({ busy, onSubmit }: { busy: boolean; onSubmit: (user: strin
   }
   return (
     <form onSubmit={submit}>
-      <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto]">
         <div>
           <label htmlFor="lastfm-user" className="mb-1.5 block text-sm">
             Tu nombre de usuario de Last.fm
@@ -566,7 +566,7 @@ function Revisar({
 
       <fieldset className="mt-6">
         <legend className="mb-2 text-sm font-medium">Qué guardar en tus gustos</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {KINDS.map((k) => (
             <label key={k.kind} className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-sm transition ${kinds.has(k.kind) ? "border-accent bg-accent/15" : "border-line bg-surface hover:border-accent/60"}`}>
               <input type="checkbox" checked={kinds.has(k.kind)} onChange={() => flip(k.kind)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
@@ -622,7 +622,7 @@ function Revisar({
                 </button>
               )}
             </div>
-            <ul className="grid gap-x-6 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
               {(open.has(g.kind) ? g.items : g.items.slice(0, SHOWN)).map((i) => {
                 const k = keyOf(i);
                 const have = saved.has(k);

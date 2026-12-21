@@ -76,7 +76,7 @@ async function Album({ params }: { params: Params }) {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SugerenciasTras kind="ALBUM" name={album.name} artist={album.artist} layout="block" anywhere />
       </div>
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 pt-10 sm:px-6 lg:grid-cols-[1.25fr_1fr]">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-12 px-4 pt-10 sm:px-6 lg:grid-cols-[1.25fr_1fr]">
         <section>
           <SectionTitle>Canciones</SectionTitle>
           {album.tracks.length === 0 ? (

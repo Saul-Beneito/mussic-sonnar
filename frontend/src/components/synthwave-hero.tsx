@@ -124,9 +124,9 @@ export function SynthwaveHero() {
       {/* Texto */}
       <div className="absolute inset-x-0 top-[clamp(40px,7svh,80px)] z-10 px-4 text-center">
         <h1 id="sw-titulo" className="sw-titulo">
-          Find your next
+          Encuentra tu próximo
           <br />
-          favorite sound
+          sonido favorito
         </h1>
         <p className="mx-auto mt-3.5 max-w-xl text-[15px] text-[#c9bfe6] md:text-lg">
           Artistas, canciones y géneros que probablemente te encanten aunque nunca los hayas escuchado.

@@ -109,10 +109,10 @@ function Contenido({ section, favIds }: { section: MoreSection; favIds: Record<s
   }
   if (section.kind === "TRACK") {
     return (
-      <ol className="grid gap-x-8 lg:grid-cols-2">
+      <ol className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
         {section.items.map((t) => (
           <Fragment key={`${t.artist}-${t.name}`}>
-            <li className="flex items-center gap-3 rounded-xl py-3 transition-colors hover:bg-surface sm:gap-4 sm:px-3">
+            <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl py-3 transition-colors hover:bg-surface sm:flex-nowrap sm:gap-4 sm:px-3">
               <ArtistImage name={t.artist} className="h-12 w-12 shrink-0 rounded-lg" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{t.name}</p>
@@ -121,9 +121,12 @@ function Contenido({ section, favIds }: { section: MoreSection; favIds: Record<s
                 </Link>
                 <p className="truncate text-xs text-muted">{t.reason}</p>
               </div>
-              <BotonPreview artist={t.artist} track={t.name} />
-              <BotonAbrirEn artist={t.artist} track={t.name} />
-              <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={t.artist} savedId={fav("TRACK", t.artist, t.name)} loggedIn size="sm" />
+              {/* En el móvil, los botones debajo del texto para que se lea el título */}
+              <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto">
+                <BotonPreview artist={t.artist} track={t.name} />
+                <BotonAbrirEn artist={t.artist} track={t.name} />
+                <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={t.artist} savedId={fav("TRACK", t.artist, t.name)} loggedIn size="sm" />
+              </div>
             </li>
             <SugerenciasTras kind="TRACK" name={t.name} artist={t.artist} layout="list" />
           </Fragment>
@@ -139,7 +142,7 @@ function Contenido({ section, favIds }: { section: MoreSection; favIds: Record<s
             <Link href={albumHref(al.artist, al.name)} className="relative block aspect-square overflow-hidden rounded-2xl border border-line transition hover:border-accent/60 hover:opacity-90">
               <Portada src={al.image} seed={`${al.artist}${al.name}`} alt={`Portada de ${al.name}`} sizes="(min-width: 1024px) 25vw, 50vw" />
             </Link>
-            <div className="mt-3 flex items-start gap-2">
+            <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2">
               <div className="min-w-0 flex-1">
                 <Link href={albumHref(al.artist, al.name)} className="block truncate font-medium hover:text-accent-soft">
                   {al.name}
@@ -149,7 +152,9 @@ function Contenido({ section, favIds }: { section: MoreSection; favIds: Record<s
                 </Link>
                 <p className="mt-1 line-clamp-2 text-xs text-muted">{al.reason}</p>
               </div>
-              <BotonGuardar list="favorites" kind="ALBUM" name={al.name} artistName={al.artist} savedId={fav("ALBUM", al.artist, al.name)} loggedIn size="sm" />
+              <div className="self-end sm:self-auto">
+                <BotonGuardar list="favorites" kind="ALBUM" name={al.name} artistName={al.artist} savedId={fav("ALBUM", al.artist, al.name)} loggedIn size="sm" />
+              </div>
             </div>
           </div>
           <SugerenciasTras kind="ALBUM" name={al.name} artist={al.artist} />

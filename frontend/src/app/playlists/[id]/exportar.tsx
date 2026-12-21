@@ -125,7 +125,7 @@ export function Exportar({ name, items }: { name: string; items: PlaylistItem[] 
           <details className="mt-6">
             <summary className="cursor-pointer text-sm font-medium">Canción a canción</summary>
             <p className="mt-2 text-xs text-muted">Cada enlace abre el buscador de {label} con esa canción, para añadirla tú.</p>
-            <ul className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
+            <ul className="mt-3 grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
               {items.map((i) => (
                 <li key={i.id} className="truncate">
                   <a href={searchLink(target, i)} target="_blank" rel="noreferrer" className="hover:text-accent-soft">

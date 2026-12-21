@@ -65,7 +65,7 @@ export async function Estadisticas() {
         )}
       </section>
 
-      <div className="mt-14 grid gap-10 lg:grid-cols-[1fr_1.4fr]">
+      <div className="mt-14 grid grid-cols-1 gap-10 lg:grid-cols-[1fr_1.4fr]">
         <section>
           <SectionTitle>Tus géneros</SectionTitle>
           {s.genres.length === 0 ? <p className="text-sm text-muted">Añade artistas o géneros a tus gustos y aquí verás el reparto.</p> : <Generos genres={s.genres} />}

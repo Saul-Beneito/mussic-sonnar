@@ -15,7 +15,7 @@ export default function Home() {
 
       <section className="relative mx-auto max-w-6xl px-4 pt-16 pb-20 sm:px-6">
         <h2 className="mb-6 text-xs font-medium tracking-[0.14em] text-muted uppercase">Cómo funciona</h2>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {steps.map((s, i) => (
             <FadeIn key={s.n} delay={i * 0.08}>
               <Link href={s.href} className="group flex h-full flex-col rounded-2xl border border-line bg-surface p-6 transition hover:border-accent/50">

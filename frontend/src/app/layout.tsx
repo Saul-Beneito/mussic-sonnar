@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: { default: "Mussic Sonnar", template: "%s · Mussic Sonnar" },
-  description: "Find your next favorite sound",
+  description: "Encuentra tu próximo sonido favorito",
 };
 
 async function Cabecera() {
@@ -32,12 +32,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<div className="h-16 border-b border-line" />}>
           <Cabecera />
         </Suspense>
-        <div className="flex flex-1 flex-col pb-20 lg:pb-0">{children}</div>
+        <div className="flex flex-1 flex-col">{children}</div>
         <Suspense>
           <DialogoPlaylist />
         </Suspense>
-        <footer className="hidden border-t border-line py-6 text-center text-xs text-muted md:block">
-          Mussic Sonnar
+        {/* En el móvil deja sitio para la barra de abajo */}
+        <footer className="border-t border-line pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-center text-xs text-muted lg:pb-6">
+          <p>Mussic Sonnar</p>
+          <p className="mt-1">
+            Contacto:{" "}
+            <a href="mailto:musicsonnarr@gmail.com" className="text-accent-soft hover:underline">
+              musicsonnarr@gmail.com
+            </a>
+          </p>
         </footer>
       </body>
     </html>
