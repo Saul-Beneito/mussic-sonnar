@@ -150,6 +150,9 @@ describe('listas y errores', () => {
     expect(r.service).toBe('LIST');
     expect(T(r)).toEqual(['Error 97/La hostia del siglo:2', 'La Paloma/Bravo Murillo:1', 'Carolina Durante/Aaaaaa#$!&:1', 'Biznaga/El Entusiasmo:1', 'Tyler, The Creator/Earfquake - Live:1']);
     expect(A(r)[0]).toBe('Error 97:2');
+    // Una biblioteca larga sale entera para elegir
+    const many = await readImportFiles([f(Array.from({ length: 141 }, (_, i) => `Grupo ${i % 60} - Canción ${i}`).join('\n'), 'larga.txt')]);
+    expect([many.artists.length, many.tracks.length]).toEqual([60, 141]);
     // Un texto que no es una lista de canciones sigue sin reconocerse
     await expect(readImportFiles([f('hola\nesto no es\nuna lista - de nada\n', 'notas.txt')])).rejects.toThrow('No reconocemos');
   });
@@ -181,7 +184,8 @@ describe('listas y errores', () => {
   it('un archivo grande (15 MB) no se atasca', async () => {
     const big = 'Album Name,Song Name,Container Artist Name,Play Duration Milliseconds' + ',x'.repeat(60) + '\n' + Array.from({ length: 100000 }, (_, i) => `A,Canción ${i % 3000},Artista ${i % 500},60000${',v'.repeat(60)}`).join('\n');
     const r = await readImportFiles([f(zip([['Apple Music Play Activity.csv', big]]), 'b.zip')]);
-    expect(r.artists).toHaveLength(25);
+    // Se ofrece todo lo que cabe en un perfil (300), no solo lo primero
+    expect(r.artists).toHaveLength(300);
     expect(r.listens).toHaveLength(2000);
   }, 60000);
 });

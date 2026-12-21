@@ -13,6 +13,7 @@ const CreateSchema = z.object({ name: Name, songs: z.array(Song).max(300).defaul
 const RenameSchema = z.object({ name: Name });
 const AddSchema = z.object({ songs: z.array(Song).min(1).max(300) });
 const OrderSchema = z.object({ ids: z.array(Id).max(300) });
+const SuggestSchema = z.object({ skip: z.array(Song).max(200).default([]) });
 const GenerateSchema = z
   .object({ type: z.enum(['hoy', 'calma', 'energia', 'parecida']), seed: Song.optional() })
   .refine((g) => g.type !== 'parecida' || g.seed, { message: 'Falta la canción de partida', path: ['seed'] });
@@ -53,6 +54,14 @@ export class PlaylistsController {
   @HttpCode(204)
   remove(@CurrentUser() user: PublicUser, @Param('id', { schema: Id }) id: string) {
     return this.playlists.remove(user.id, id);
+  }
+
+  // Canciones parecidas para añadir (no guarda nada). `skip`: las que ya se han enseñado
+  @Post(':id/suggestions')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async suggest(@CurrentUser() user: PublicUser, @Param('id', { schema: Id }) id: string, @Body({ schema: SuggestSchema }) body: z.infer<typeof SuggestSchema>) {
+    return { items: await this.playlists.suggest(user.id, id, body.skip) };
   }
 
   @Post(':id/items')

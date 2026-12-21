@@ -16,6 +16,10 @@ type LanguageStep = (songs: Song[]) => Promise<Song[]>;
 
 const SIZE = 25;
 const ENOUGH_ARTISTS = 10;
+// Recomendadas debajo de una playlist: cuántas, de cuántos artistas suyos se parte y entre cuántos se eligen
+const SUGGEST_SIZE = 10;
+const SUGGEST_SEEDS = 5;
+const SUGGEST_POOL = 10;
 
 export type GenerateType = 'hoy' | 'calma' | 'energia' | 'parecida';
 
@@ -107,10 +111,7 @@ export class PlaylistsService {
   // ---- Generar ----
 
   async generate(userId: string, type: GenerateType, seed?: Song) {
-    const dislikes = await this.prisma.dislike.findMany({ where: { userId } });
-    const badArtists = new Set(dislikes.filter((d) => d.kind === 'ARTIST').map((d) => soundKey(d.name)));
-    const badTracks = new Set(dislikes.filter((d) => d.kind === 'TRACK').map((d) => trackKey(d.artistName ?? '', d.name)));
-    const ok = (s: Song) => !badArtists.has(soundKey(s.artist)) && !badTracks.has(trackKey(s.artist, s.name));
+    const ok = await this.allowed(userId);
 
     const { languages } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { languages: true } });
     const inLanguage = (songs: Song[]) => this.inLanguage(languages as Language[], songs);
@@ -182,6 +183,52 @@ export class PlaylistsService {
     }
     if (songs.length === 0) return [];
     return pickVaried([seed, ...(await this.playableFirst(songs))], SIZE, 2);
+  }
+
+  // ---- Recomendadas para una playlist (como las de Spotify, debajo de la lista) ----
+
+  // Mezcla la radio de los artistas que más salen en la playlist y quita lo que ya está en ella, lo que no le
+  // gusta al usuario y lo que ya se le ha enseñado (`skip`, para «Ver otras»)
+  async suggest(userId: string, id: string, skip: Song[] = []): Promise<Song[]> {
+    const p = await this.get(userId, id);
+    if (p.items.length === 0) return [];
+    const ok = await this.allowed(userId);
+    const { languages } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { languages: true } });
+    const known = new Set([...p.items.map((i) => trackKey(i.artistName, i.name)), ...skip.map((s) => trackKey(s.artist, s.name))]);
+
+    // Los artistas de la playlist, de más a menos canciones; entre los primeros se cambia el orden para que
+    // «Ver otras» no salga siempre igual
+    const counts = new Map<string, { artist: string; n: number }>();
+    for (const i of p.items) {
+      const k = soundKey(i.artistName);
+      counts.set(k, { artist: i.artistName, n: (counts.get(k)?.n ?? 0) + 1 });
+    }
+    const artists = [...counts.values()].sort((a, b) => b.n - a.n).map((a) => a.artist);
+    const seeds = shuffle(artists.slice(0, SUGGEST_POOL)).slice(0, SUGGEST_SEEDS);
+    const songsOf = (artist: string) => p.items.find((i) => i.artistName === artist)!;
+
+    const similar = await mapLimit(seeds, 4, (a) => this.music.similarTracks(a, songsOf(a).name, 60).catch(() => []));
+    const ranked = rankTracks(
+      seeds.map((a) => ({ name: songsOf(a).name, artist: a })),
+      similar,
+      { known, limit: 40, perArtist: 2 },
+    );
+    let songs: Song[] = ranked.map((t) => ({ name: t.name, artist: t.artist })).filter(ok);
+    // Si la radio da poco, lo más conocido de artistas parecidos
+    if (songs.length < SUGGEST_SIZE * 2) {
+      const near = (await this.music.similarArtists(seeds[0], 12).catch(() => [])).map((a) => a.name);
+      songs = [...songs, ...(await this.topOf(shuffle(near).slice(0, 8), 2)).filter((s) => ok(s) && !known.has(trackKey(s.artist, s.name)))];
+    }
+    songs = await this.inLanguage(languages as Language[], pickVaried(songs, SUGGEST_SIZE * 3, 2));
+    return pickVaried(await this.playableFirst(songs), SUGGEST_SIZE, 1);
+  }
+
+  // Lo que el usuario ha marcado como «no me gusta» no se le propone
+  private async allowed(userId: string): Promise<(s: Song) => boolean> {
+    const dislikes = await this.prisma.dislike.findMany({ where: { userId } });
+    const badArtists = new Set(dislikes.filter((d) => d.kind === 'ARTIST').map((d) => soundKey(d.name)));
+    const badTracks = new Set(dislikes.filter((d) => d.kind === 'TRACK').map((d) => trackKey(d.artistName ?? '', d.name)));
+    return (s: Song) => !badArtists.has(soundKey(s.artist)) && !badTracks.has(trackKey(s.artist, s.name));
   }
 
   // Solo las de los idiomas elegidos (sin idiomas, todas)
