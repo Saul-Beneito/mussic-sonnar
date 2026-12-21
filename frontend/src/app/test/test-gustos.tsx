@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { AnimatePresence, motion } from "motion/react";
 import { inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
+import { olvidar } from "@/lib/guardados";
 import { FichasIdiomas } from "@/components/idiomas";
 import { GENRES, genreLabel, plain } from "@/lib/genres";
 import { idiomasTexto } from "@/lib/idiomas";
@@ -208,6 +209,7 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
       await api("/me/import", { body: toImport(answers) });
       clearAnswers();
       setSaved(true);
+      olvidar("tastes");
       router.refresh();
     } catch (err) {
       setError((err as Error).message);

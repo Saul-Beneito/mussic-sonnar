@@ -3,7 +3,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api-client";
-import { itemKey, type SavedItem } from "@/lib/types";
+import { apuntar, cambioDe, claveDe, olvidar, SIN_ID, suscribir, type SaveList } from "@/lib/guardados";
+import type { SavedItem } from "@/lib/types";
 import { BotonPlaylist } from "./boton-playlist";
 
 export const LIKED_EVENT = "mussic:liked";
@@ -25,7 +26,7 @@ export interface SavedDetail {
 }
 
 // favorites: corazón de toda la web · tastes: "+" · likes: corazón de Explorar, que guarda en gustos y en favoritos
-export type SaveList = "favorites" | "tastes" | "likes";
+export type { SaveList };
 
 // Me gusta y no me gusta se excluyen: cuando se marca uno, el otro botón del mismo elemento se desmarca
 const OPINION_EVENT = "mussic:opinion";
@@ -33,7 +34,6 @@ interface OpinionDetail {
   key: string;
   value: "like" | "dislike";
 }
-const opinionKey = (kind: string, name: string, artistName?: string) => `${kind}|${itemKey(name, kind === "ARTIST" ? null : artistName)}`;
 
 // ---- "No me gusta" guardados: se piden una vez y los comparten todos los botones de la página ----
 let dislikes = new Map<string, string>(); // clave → id
@@ -43,7 +43,7 @@ const notify = () => listeners.forEach((l) => l());
 function loadDislikes() {
   loading ??= api<{ items: SavedItem[] }>("/me/dislikes")
     .then(({ items }) => {
-      dislikes = new Map(items.map((d) => [opinionKey(d.kind, d.name, d.artistName ?? undefined), d.id]));
+      dislikes = new Map(items.map((d) => [claveDe(d.kind, d.name, d.artistName ?? undefined), d.id]));
       notify();
     })
     .catch(() => {
@@ -62,6 +62,14 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 const emptyDislikes = new Map<string, string>();
+
+// Al entrar, salir o borrar la cuenta: lo marcado era de otra persona
+export function olvidarSesion() {
+  olvidar();
+  dislikes = new Map();
+  loading = null;
+  notify();
+}
 
 // Botón de corazón (favoritos o me gusta) o de "+" (gustos). Guarda o quita en el backend.
 // Con las canciones va también el de añadir a una playlist (en móvil solo si `playlist="siempre"`, no cabe).
@@ -111,24 +119,30 @@ function Corazon({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [savedId, setSavedId] = useState(initialId ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const key = opinionKey(kind, name, artistName);
+  const key = claveDe(kind, name, artistName);
+  // Lo marcado en cualquier página manda sobre lo que trajo esta
+  const cambio = useSyncExternalStore(
+    suscribir,
+    () => cambioDe(list, key),
+    () => undefined,
+  );
+  const savedId = cambio === undefined ? (initialId ?? null) : cambio;
 
-  // Si se marca "no me gusta" en este mismo elemento, el corazón se vacía. El backend ya lo ha quitado de
-  // favoritos; con los de Explorar hay que quitarlo también de los gustos.
+  // Si se marca "no me gusta" en este mismo elemento, el corazón de favoritos se vacía solo (ver NoMeGusta);
+  // con los de Explorar hay que quitarlo también de los gustos.
   useEffect(() => {
-    if (list === "tastes") return;
+    if (list !== "likes") return;
     const on = (e: Event) => {
       const d = (e as CustomEvent<OpinionDetail>).detail;
       if (d.key !== key || d.value !== "dislike") return;
-      setSavedId(null);
-      if (savedId && list === "likes") {
+      if (savedId) {
+        apuntar(list, key, null);
         api(`/me/likes/${savedId}`, { method: "DELETE" })
           .then(() => window.dispatchEvent(new CustomEvent<SavedDetail>(SAVED_EVENT, { detail: { list, kind, name, artistName, id: null } })))
-          .catch(() => setSavedId(savedId));
+          .catch(() => apuntar("tastes", key, savedId));
       }
     };
     window.addEventListener(OPINION_EVENT, on);
@@ -150,12 +164,14 @@ function Corazon({
     setError(false);
     try {
       if (saved) {
-        await api(`/me/${list}/${savedId}`, { method: "DELETE" });
-        setSavedId(null);
+        // Marcado desde Explorar: se busca su id de favorito
+        const id = savedId === SIN_ID ? (await api<{ items: SavedItem[] }>("/me/favorites")).items.find((f) => claveDe(f.kind, f.name, f.artistName) === key)?.id : savedId;
+        if (id) await api(`/me/${list}/${id}`, { method: "DELETE" });
+        apuntar(list, key, null);
         announce(null);
       } else {
         const { item } = await api<{ item: SavedItem }>(`/me/${list}`, { body: { kind, name, artistName } });
-        setSavedId(item.id);
+        apuntar(list, key, item.id);
         announce(item.id);
         // Avisa al recuadro de sugerencias que haya justo debajo de este elemento (ver sugerencias-tras.tsx).
         // La página no se recarga: lo que te gusta se queda donde está, con el corazón lleno.
@@ -211,7 +227,7 @@ function Corazon({
 function NoMeGusta({ kind, name, artistName, loggedIn, size = "md" }: { kind: string; name: string; artistName?: string; loggedIn: boolean; size?: "sm" | "md" }) {
   const router = useRouter();
   const pathname = usePathname();
-  const key = opinionKey(kind, name, artistName);
+  const key = claveDe(kind, name, artistName);
   const map = useSyncExternalStore(
     subscribe,
     () => dislikes,
@@ -252,6 +268,7 @@ function NoMeGusta({ kind, name, artistName, loggedIn, size = "md" }: { kind: st
       } else {
         const { item } = await api<{ item: SavedItem }>("/me/dislikes", { body: { kind, name, artistName } });
         setDislike(key, item.id);
+        apuntar("favorites", key, null); // el backend ya lo ha quitado de favoritos
         window.dispatchEvent(new CustomEvent<OpinionDetail>(OPINION_EVENT, { detail: { key, value: "dislike" } }));
       }
     } catch {

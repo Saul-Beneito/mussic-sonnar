@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/api-client";
 import { importPendingTest } from "@/lib/test-storage";
+import { olvidarSesion } from "./boton-guardar";
 import { Logo } from "./logo";
 import { inputClass } from "./ui";
 
@@ -65,6 +66,7 @@ export function AuthForm({
       await api(endpoint, { body });
       // Si hizo el test sin cuenta en este navegador, se sube ahora a su perfil
       if (endpoint === "/auth/login" || endpoint === "/auth/register") await importPendingTest();
+      olvidarSesion();
       if (redirectTo) {
         router.push(safeNext(params.get("next"), redirectTo));
         router.refresh();

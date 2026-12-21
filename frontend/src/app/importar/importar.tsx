@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ButtonLink, inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
+import { olvidar } from "@/lib/guardados";
 import { genreLabel } from "@/lib/genres";
 import { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, MAX_LISTENS, MAX_TASTES, IMPORT_BATCH, listenBatches, parseLines, readImportFiles, type ImportItem, type Listen, type Service } from "@/lib/importar";
 import { SOURCE_LABEL, itemKey, type ImportSource, type ListenSummary, type PlaylistFull, type Taste } from "@/lib/types";
@@ -208,6 +209,7 @@ export function Importar({ tastes, listens, playlist = null }: { tastes: Taste[]
       }
       setDone({ added: imported, already: Math.max(0, chosen.length - imported - skipped), skipped, listens: heard, listensError });
       setFound(null);
+      olvidar("tastes");
       router.refresh();
       toTop();
     });
@@ -722,6 +724,7 @@ function Importado({ tastes, listens }: { tastes: Taste[]; listens: ListenSummar
     try {
       await api(`/me/tastes?source=${source}`, { method: "DELETE" });
       setConfirm(null);
+      olvidar("tastes");
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
