@@ -92,10 +92,15 @@ export function ElegirFoto({ initial, seed }: { initial: Avatar | null; seed: st
         </div>
       </div>
 
-      <label htmlFor="buscar-foto" className="mt-5 mb-1.5 block text-sm">
-        Buscar artista o álbum
-      </label>
-      <input id="buscar-foto" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Por ejemplo, Dio o Holy Diver" className={inputClass} autoComplete="off" />
+      <input
+        type="search"
+        aria-label="Buscar artista o álbum"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Escribe el nombre de un artista o un álbum"
+        className={`${inputClass} mt-5`}
+        autoComplete="off"
+      />
 
       {q.length >= 2 && !visible && !error && <p className="mt-3 text-sm text-muted">Buscando…</p>}
       {visible && visible.length === 0 && <p className="mt-3 text-sm text-muted">No hemos encontrado nada con ese nombre.</p>}

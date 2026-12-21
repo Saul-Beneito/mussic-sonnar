@@ -640,7 +640,8 @@ function Revisar({
                         {i.artistName && <span className="text-muted"> · {i.artistName}</span>}
                       </span>
                       <span className="shrink-0 text-xs text-muted tabular-nums">
-                        {have ? "Ya lo tienes" : i.kind === "GENRE" ? `${i.count} ${i.count === 1 ? "artista" : "artistas"}` : found.unit ? `${i.count} ${i.count === 1 ? SINGULAR[found.unit] : found.unit}` : ""}
+                        {/* El número solo en artistas (de listas) o cuando son escuchas o puntos: en canciones de una lista y en géneros no dice nada */}
+                        {have ? "Ya lo tienes" : i.kind === "GENRE" || (i.kind === "TRACK" && found.unit === "canciones") ? "" : found.unit ? `${i.count} ${i.count === 1 ? SINGULAR[found.unit] : found.unit}` : ""}
                       </span>
                     </label>
                   </li>
