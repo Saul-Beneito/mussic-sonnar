@@ -370,7 +370,7 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
             <div className="space-y-10">
               <div>
                 <h2 className="text-2xl font-semibold tracking-tight">¿Qué tipo de recomendaciones quieres?</h2>
-                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {MODES.map((m) => (
                     <Option key={m.id} selected={a.mode === m.id} onClick={() => update({ mode: m.id })}>
                       <p className="font-medium">{m.title}</p>
@@ -381,7 +381,7 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
               </div>
               <div>
                 <h2 className="text-2xl font-semibold tracking-tight">¿Artistas conocidos o emergentes?</h2>
-                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {EMERGING.map((e) => (
                     <Option key={e.value} selected={a.emerging === e.value} onClick={() => update({ emerging: e.value })}>
                       <p className="font-medium">{e.title}</p>
@@ -392,7 +392,7 @@ function Test({ loggedIn, isGuest, initial }: { loggedIn: boolean; isGuest: bool
               </div>
               <div>
                 <h2 className="text-2xl font-semibold tracking-tight">¿Qué energía buscas?</h2>
-                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {ENERGY.map((e) => (
                     <Option key={e.id} selected={a.energy === e.id} onClick={() => update({ energy: e.id })}>
                       <p className="font-medium">{e.title}</p>

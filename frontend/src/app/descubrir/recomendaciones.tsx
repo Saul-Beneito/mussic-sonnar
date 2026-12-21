@@ -46,7 +46,7 @@ export function Recomendaciones({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.25 }}
-          className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
         >
           {!live && list.length === 0 && <p className="text-muted">No hay recomendaciones en este modo todavía. Añade más artistas o géneros a tus gustos.</p>}
           {list.map((rec) => (

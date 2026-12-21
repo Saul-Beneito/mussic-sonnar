@@ -165,7 +165,7 @@ export function SugerenciasTras({
               )}
 
               {data?.artists && data.artists.length > 0 && (
-                <ul className="mt-3 grid gap-2 md:grid-cols-3">
+                <ul className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-3">
                   {data.artists.map((a) => (
                   <Fragment key={a.name}>
                     <li key={a.name} className="flex items-center gap-3 rounded-xl bg-background/50 p-2">
@@ -184,7 +184,7 @@ export function SugerenciasTras({
               )}
 
               {data?.albums && data.albums.length > 0 && (
-                <ul className="mt-3 grid gap-2 md:grid-cols-3">
+                <ul className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-3">
                   {data.albums.map((al) => (
                   <Fragment key={`${al.artist}-${al.name}`}>
                     <li key={`${al.artist}-${al.name}`} className="flex items-center gap-3 rounded-xl bg-background/50 p-2">

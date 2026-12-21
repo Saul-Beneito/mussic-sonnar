@@ -42,7 +42,7 @@ export function Playlists({ items }: { items: PlaylistSummary[] }) {
     <>
       <section>
         <SectionTitle>Hazme una playlist</SectionTitle>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {GENERATORS.map((g) => (
             <button
               key={g.type}

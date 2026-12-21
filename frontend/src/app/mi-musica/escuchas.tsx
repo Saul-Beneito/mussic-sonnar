@@ -31,7 +31,7 @@ export async function Escuchas() {
             {num(data.plays)} {data.plays === 1 ? "escucha" : "escuchas"} de {num(data.songs)} {data.songs === 1 ? "canción" : "canciones"}. De{" "}
             {data.sources.map((s) => `${SOURCE_LABEL[s.source]} (${day.format(new Date(s.updatedAt))})`).join(", ")}.
           </p>
-          <div className="mt-6 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+          <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[1.4fr_1fr]">
             <div>
               <h3 className="mb-3 text-sm font-medium">Canciones</h3>
               <ol className="divide-y divide-line rounded-2xl border border-line bg-surface">

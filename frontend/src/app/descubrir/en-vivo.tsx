@@ -36,15 +36,39 @@ function Avance({ state }: { state: LiveState }) {
     : stage === "artistas"
       ? "Te vamos enseñando lo que encontramos. Seguimos buscando más…"
       : "Ya casi está: buscando las últimas canciones…";
+  const pct = Math.round(share(state));
   return (
-    <div className="mt-5">
-      <p role="status" className="text-sm text-muted">
-        {state.hold ? "Actualizando tus recomendaciones…" : text}
-      </p>
-      <div aria-hidden="true" className="mt-2 h-1 overflow-hidden rounded-full bg-line">
-        <div className="h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${share(state)}%` }} />
+    <div className="mt-5 rounded-2xl border border-line bg-surface/70 p-4">
+      <div className="flex items-center gap-3">
+        <Ecualizador />
+        <p role="status" className="min-w-0 flex-1 text-sm text-foreground/85">
+          {state.hold ? "Actualizando tus recomendaciones…" : text}
+        </p>
+        <span aria-hidden="true" className="shrink-0 text-xs font-medium text-accent-soft tabular-nums">
+          {pct}%
+        </span>
+      </div>
+      <div aria-hidden="true" className="relative mt-3 h-1.5 rounded-full bg-line">
+        <div className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-accent-strong via-accent to-accent-soft transition-[width] duration-700 ease-out" style={{ width: `${pct}%` }}>
+          <span className="absolute inset-0 animate-[shimmer_1.6s_ease-in-out_infinite] bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.45),transparent)]" />
+        </div>
+        <span
+          className="absolute top-1/2 h-3 w-3 animate-[glow_1.4s_ease-in-out_infinite] rounded-full bg-accent-soft shadow-[0_0_12px_3px] shadow-accent/70 transition-[left] duration-700 ease-out"
+          style={{ left: `${pct}%` }}
+        />
       </div>
     </div>
+  );
+}
+
+// Cinco barras que suben y bajan como un ecualizador mientras se busca
+function Ecualizador() {
+  return (
+    <span aria-hidden="true" className="flex h-5 shrink-0 items-end gap-[3px]">
+      {[0, 0.35, 0.15, 0.5, 0.25].map((delay, i) => (
+        <span key={i} className="h-full w-[3px] origin-bottom animate-[wave_0.9s_ease-in-out_infinite] rounded-full bg-accent-soft" style={{ animationDelay: `${delay}s` }} />
+      ))}
+    </span>
   );
 }
 
@@ -162,10 +186,10 @@ export function EnVivo({ initial, favorites, mas }: { initial: Progress; favorit
         <section id="canciones" className="mt-16 scroll-mt-36">
           <h2 className="text-2xl font-semibold tracking-tight">Canciones para ti</h2>
           <p className="mt-2 mb-5 text-sm text-muted">Parecidas a tus canciones favoritas y de los artistas que te recomendamos. Dale a ❤ en una y verás debajo tres más de su estilo.</p>
-          <ol className="grid gap-x-8 lg:grid-cols-2">
+          <ol className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
             {data.tracks.map((t) => (
             <Fragment key={`${t.artist}-${t.name}`}>
-              <li className={`${soft} flex items-center gap-4 rounded-xl px-3 py-3 transition-colors hover:bg-surface`}>
+              <li className={`${soft} flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-3 transition-colors hover:bg-surface sm:flex-nowrap sm:gap-4 sm:px-3`}>
                 <ArtistImage name={t.artist} className="h-12 w-12 shrink-0 rounded-lg" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{t.name}</p>
@@ -174,10 +198,13 @@ export function EnVivo({ initial, favorites, mas }: { initial: Progress; favorit
                   </Link>
                   <p className="truncate text-xs text-muted">{t.reason}</p>
                 </div>
-                <span className="hidden text-xs text-accent-soft tabular-nums sm:block">{t.score}%</span>
-                <BotonPreview artist={t.artist} track={t.name} available={t.playable} />
-                <BotonAbrirEn artist={t.artist} track={t.name} />
-                <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={t.artist} savedId={favId("TRACK", t.artist, t.name)} loggedIn size="sm" />
+                {/* En el móvil, los botones debajo del texto para que se lea el título */}
+                <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto sm:gap-2">
+                  <span className="mr-auto pl-[3.75rem] text-xs text-accent-soft tabular-nums sm:mr-0 sm:pl-0">{t.score}%</span>
+                  <BotonPreview artist={t.artist} track={t.name} available={t.playable} />
+                  <BotonAbrirEn artist={t.artist} track={t.name} />
+                  <BotonGuardar list="favorites" kind="TRACK" name={t.name} artistName={t.artist} savedId={favId("TRACK", t.artist, t.name)} loggedIn size="sm" />
+                </div>
               </li>
               <SugerenciasTras kind="TRACK" name={t.name} artist={t.artist} layout="list" />
             </Fragment>
@@ -198,7 +225,7 @@ export function EnVivo({ initial, favorites, mas }: { initial: Progress; favorit
                 <Link href={albumHref(al.artist, al.name)} className="relative block aspect-square overflow-hidden rounded-2xl border border-line transition hover:border-accent/60 hover:opacity-90">
                   <Portada src={al.image} seed={`${al.artist}${al.name}`} alt={`Portada de ${al.name}`} sizes="(min-width: 1024px) 25vw, 50vw" />
                 </Link>
-                <div className="mt-3 flex items-start gap-2">
+                <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2">
                   <div className="min-w-0 flex-1">
                     <Link href={albumHref(al.artist, al.name)} className="block truncate font-medium hover:text-accent-soft">
                       {al.name}
@@ -208,7 +235,9 @@ export function EnVivo({ initial, favorites, mas }: { initial: Progress; favorit
                     </Link>
                     <p className="mt-1 line-clamp-2 text-xs text-muted">{al.reason}</p>
                   </div>
-                  <BotonGuardar list="favorites" kind="ALBUM" name={al.name} artistName={al.artist} savedId={favId("ALBUM", al.artist, al.name)} loggedIn size="sm" />
+                  <div className="self-end sm:self-auto">
+                    <BotonGuardar list="favorites" kind="ALBUM" name={al.name} artistName={al.artist} savedId={favId("ALBUM", al.artist, al.name)} loggedIn size="sm" />
+                  </div>
                 </div>
               </div>
               <SugerenciasTras kind="ALBUM" name={al.name} artist={al.artist} />

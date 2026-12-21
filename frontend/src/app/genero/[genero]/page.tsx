@@ -73,7 +73,7 @@ async function Contenido({ tag }: { tag: string }) {
       {data.tracks.length > 0 && (
         <section>
           <SectionTitle>Canciones</SectionTitle>
-          <ol className="grid gap-x-8 lg:grid-cols-2">
+          <ol className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
             {data.tracks.map((t) => (
               <Fragment key={`${t.artist}-${t.name}`}>
                 <li className="flex items-center gap-4 rounded-xl px-3 py-3 transition-colors hover:bg-surface">

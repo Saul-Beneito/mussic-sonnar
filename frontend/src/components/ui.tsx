@@ -53,16 +53,16 @@ export function ArtistTile({ name, subtitle, action, badge }: { name: string; su
         <div className="relative aspect-[4/3] overflow-hidden">
           <ArtistImage name={name} className="h-full w-full transition duration-500 group-hover:scale-105" />
           {badge && (
-            <span className="absolute top-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-accent-soft backdrop-blur">{badge}</span>
+            <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-accent-soft backdrop-blur sm:top-3 sm:right-3 sm:px-2.5 sm:py-1 sm:text-xs">{badge}</span>
           )}
         </div>
-        <div className="p-4">
-          <h3 className="truncate text-lg font-semibold tracking-tight">{name}</h3>
-          <p className="mt-1 line-clamp-4 text-sm text-muted">{subtitle ?? "Artista"}</p>
+        <div className="p-3 sm:p-4">
+          <h3 className="truncate text-base font-semibold tracking-tight sm:text-lg">{name}</h3>
+          <p className="mt-1 line-clamp-3 text-xs text-muted sm:line-clamp-4 sm:text-sm">{subtitle ?? "Artista"}</p>
         </div>
       </Link>
       {/* Debajo del texto, para que los botones no lo tapen */}
-      {action && <div className="mt-auto flex justify-end px-3 pb-3">{action}</div>}
+      {action && <div className="mt-auto flex justify-end px-2 pb-2 sm:px-3 sm:pb-3">{action}</div>}
     </div>
   );
 }
