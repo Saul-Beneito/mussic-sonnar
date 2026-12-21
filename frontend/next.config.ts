@@ -5,7 +5,16 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Las páginas de género estaban en /explorar/<género>
   async redirects() {
-    return [{ source: "/explorar/:genero", destination: "/genero/:genero", permanent: false }];
+    return [
+      // www.mussicsonnar.es lleva a mussicsonnar.es: la sesión se guarda en una sola dirección
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.mussicsonnar.es" }],
+        destination: "https://mussicsonnar.es/:path*",
+        permanent: true,
+      },
+      { source: "/explorar/:genero", destination: "/genero/:genero", permanent: false },
+    ];
   },
   // Portadas de álbum (Last.fm y Deezer)
   images: {

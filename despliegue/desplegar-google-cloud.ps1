@@ -4,12 +4,14 @@
 #
 # Uso, desde la carpeta del proyecto (ver docs/desplegar-google-cloud.md):
 #   powershell -ExecutionPolicy Bypass -File despliegue\desplegar-google-cloud.ps1 -Proyecto mi-proyecto
-# Opcional: -Region europe-southwest1 (Madrid, por defecto) y -Dominio https://www.midominio.com
+# Opcional: -Region europe-southwest1 (Madrid, por defecto: API y base de datos), -RegionWeb europe-west1
+# (Bélgica, por defecto: la web, porque Madrid no admite dominio propio) y -Dominio https://midominio.com
 
 param(
     [Parameter(Mandatory = $true)][string]$Proyecto,
     [string]$Region = 'europe-southwest1',
-    [string]$Dominio = ''
+    [string]$RegionWeb = 'europe-west1',
+    [string]$Dominio = 'https://mussicsonnar.es'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -126,7 +128,7 @@ gcloud projects add-iam-policy-binding $Proyecto --member "serviceAccount:$numer
 
 # Direcciones: las de Cloud Run son fijas (servicio-número.región.run.app)
 $urlApi = "https://$Api-$numero.$Region.run.app"
-$urlWeb = if ($Dominio) { $Dominio.TrimEnd('/') } else { "https://$Web-$numero.$Region.run.app" }
+$urlWeb = if ($Dominio) { $Dominio.TrimEnd('/') } else { "https://$Web-$numero.$RegionWeb.run.app" }
 $entornoApi = "NODE_ENV=production,FRONTEND_URL=$urlWeb"
 foreach ($clave in 'SMTP_HOST', 'SMTP_PORT') { $valor = Leer-Env $clave; if ($valor) { $entornoApi += ",$clave=$valor" } }
 
@@ -137,10 +139,10 @@ gcloud run deploy $Api --source backend --project $Proyecto --region $Region --s
 Comprobar "No se pudo desplegar el backend. Mira el registro con: gcloud run services logs read $Api --region $Region"
 
 Paso "Web ($Web): construyendo y publicando (5-10 minutos)"
-gcloud run deploy $Web --source frontend --project $Proyecto --region $Region --service-account $email `
+gcloud run deploy $Web --source frontend --project $Proyecto --region $RegionWeb --service-account $email `
     --set-secrets 'PROXY_KEY=mussic-proxy-key:latest' --set-env-vars "API_URL=$urlApi" `
     --allow-unauthenticated --memory 512Mi --cpu 1 --min-instances 0 --max-instances 2 --quiet
-Comprobar "No se pudo desplegar la web. Mira el registro con: gcloud run services logs read $Web --region $Region"
+Comprobar "No se pudo desplegar la web. Mira el registro con: gcloud run services logs read $Web --region $RegionWeb"
 
 Paso 'Comprobando'
 try {

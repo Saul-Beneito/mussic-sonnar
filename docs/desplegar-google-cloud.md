@@ -41,7 +41,7 @@ Qué hace, en orden:
 5. Construye y publica la API. Al arrancar aplica sola las migraciones de la base de datos.
 6. Construye y publica la web, y comprueba que la API responde y llega a la base de datos.
 
-**Región:** por defecto Madrid (`europe-southwest1`). Para otra: `-Region europe-west1`.
+**Región:** por defecto la API y la base de datos en Madrid (`europe-southwest1`, se cambia con `-Region`) y la web en Bélgica (`europe-west1`, se cambia con `-RegionWeb`).
 
 ## Subir una versión nueva
 
@@ -49,11 +49,28 @@ Fusiona el pull request en `main`, haz `git pull` y vuelve a ejecutar el mismo c
 
 ## Tu propio dominio
 
-1. En la consola de Google Cloud: Cloud Run → `mussic-web` → *Administrar dominios personalizados* → añade el dominio y crea en tu proveedor los registros DNS que te indique. El certificado HTTPS lo pone Google.
+Montado el 2026-12-21: **https://mussicsonnar.es**, comprado en STRATO. La web está en Bélgica (`europe-west1`) porque Cloud Run no admite dominio propio en Madrid; la API y la base de datos siguen en Madrid. Google da esta función como versión preliminar.
+
+| Registro en STRATO | Valor |
+|---|---|
+| TXT | `google-site-verification=…` (demuestra a Google que el dominio es tuyo: no lo borres) |
+| A | `216.239.32.21` |
+| AAAA | `2001:4860:4802:32::15` |
+| CNAME `www` | `ghs.googlehosted.com.` |
+
+El certificado HTTPS lo pone y lo renueva Google. `www.mussicsonnar.es` redirige a `mussicsonnar.es` (`frontend/next.config.ts`). Para ver el estado:
+
+```powershell
+gcloud beta run domain-mappings list --region europe-west1 --project mussic-sonnar-ed96
+```
+
+Para usar otro dominio:
+
+1. Verifícalo en Google Search Console con la misma cuenta de Google Cloud y únelo con `gcloud beta run domain-mappings create --service mussic-web --domain tudominio.com --region europe-west1`. Crea en tu proveedor los registros DNS que indique.
 2. Vuelve a ejecutar el script con el dominio, para que los emails de recuperación lleven bien el enlace:
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File despliegue\desplegar-google-cloud.ps1 -Proyecto TU-PROYECTO -Dominio https://www.tudominio.com
+   powershell -ExecutionPolicy Bypass -File despliegue\desplegar-google-cloud.ps1 -Proyecto TU-PROYECTO -Dominio https://tudominio.com
    ```
 
 ## Ver qué pasa
@@ -63,7 +80,7 @@ gcloud run services logs read mussic-api --region europe-southwest1 --limit 50
 ```
 
 ```powershell
-gcloud run services logs read mussic-web --region europe-southwest1 --limit 50
+gcloud run services logs read mussic-web --region europe-west1 --limit 50
 ```
 
 También en la consola: Cloud Run → servicio → *Registros*.
