@@ -54,14 +54,16 @@ export const PreferencesSchema = z.object({
   energy: z.enum(['calma', 'mezcla', 'energia']),
 });
 
-const MAX_TASTES = 300;
+// Tope de seguridad (en la práctica, sin límite) y lo que se puede guardar de una vez
+const MAX_TASTES = 10_000;
+const MAX_PER_IMPORT = 1000;
 const MAX_FAVORITES = 2000;
 
 // Test hecho sin cuenta: al registrarse o entrar se sube entero de una vez
 const ImportSchema = z.object({
   tastes: z
     .array(z.object({ kind: z.enum(['ARTIST', 'TRACK', 'GENRE']), name: text, artistName: text.optional() }))
-    .max(MAX_TASTES, `Puedes guardar hasta ${MAX_TASTES} gustos. Quita alguno y prueba otra vez.`),
+    .max(MAX_PER_IMPORT, `Como mucho ${MAX_PER_IMPORT} gustos cada vez`),
   preferences: PreferencesSchema.optional(),
   languages: z.lazy(() => Languages).optional(),
   source: z.enum(['MANUAL', 'LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']).default('MANUAL'),

@@ -20,10 +20,13 @@ export interface ImportResult {
   listens: Listen[];
 }
 
-// Gustos que caben en un perfil: de un archivo se puede elegir entre todo lo que quepa
-export const MAX_TASTES = 300;
-export const MAX_ARTISTS = MAX_TASTES;
-export const MAX_TRACKS = MAX_TASTES;
+// Gustos que caben en un perfil (tope de seguridad: en la práctica, sin límite)
+export const MAX_TASTES = 10_000;
+// De cada archivo se ofrecen como mucho estos de cada tipo (de más a menos escuchados)
+export const MAX_ARTISTS = 1000;
+export const MAX_TRACKS = 1000;
+// Se guardan en tandas para no pasar del tamaño máximo de una petición
+export const IMPORT_BATCH = 500;
 // Los que salen marcados de entrada
 export const DEFAULT_ARTISTS = 15;
 export const DEFAULT_TRACKS = 10;

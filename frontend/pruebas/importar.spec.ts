@@ -184,8 +184,8 @@ describe('listas y errores', () => {
   it('un archivo grande (15 MB) no se atasca', async () => {
     const big = 'Album Name,Song Name,Container Artist Name,Play Duration Milliseconds' + ',x'.repeat(60) + '\n' + Array.from({ length: 100000 }, (_, i) => `A,Canción ${i % 3000},Artista ${i % 500},60000${',v'.repeat(60)}`).join('\n');
     const r = await readImportFiles([f(zip([['Apple Music Play Activity.csv', big]]), 'b.zip')]);
-    // Se ofrece todo lo que cabe en un perfil (300), no solo lo primero
-    expect(r.artists).toHaveLength(300);
+    // Se ofrecen todos los artistas del archivo (aquí hay 500), no solo los primeros
+    expect(r.artists).toHaveLength(500);
     expect(r.listens).toHaveLength(2000);
   }, 60000);
 });
