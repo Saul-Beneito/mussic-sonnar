@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import type { User } from "@/lib/types";
+import { ElegirFoto } from "./elegir-foto";
 
 function Card({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
@@ -136,6 +137,11 @@ export function Ajustes({ user, learnFromLikes }: { user: User; learnFromLikes: 
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <Card title="Foto de perfil" description="La foto de un artista o la portada de un álbum. La verán tus amigos.">
+          <ElegirFoto initial={user.avatar ?? null} seed={user.username ?? user.id} />
+        </Card>
+      </div>
       <Card title="Datos de la cuenta">
         <form className="space-y-4" onSubmit={saveProfile}>
           <div>

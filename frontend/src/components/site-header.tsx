@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import type { User } from "@/lib/types";
 import { stopPreview } from "./boton-preview";
 import { ControlVolumen } from "./control-volumen";
+import { FotoPerfil } from "./foto-perfil";
 import { Logo } from "./logo";
 
 export { Logo };
@@ -22,7 +23,7 @@ export const navItems: { href: string; label: string; icon: string }[] = [
 ];
 
 // En el móvil caben cinco: cuatro a la vista y el resto dentro de «Más»
-const MOBILE_MAIN = ["/", "/descubrir", "/explorar", "/playlists"];
+const MOBILE_MAIN = ["/", "/descubrir", "/favoritos", "/amigos"];
 const MORE_ICON = "M5 12h.01M12 12h.01M19 12h.01";
 const SETTINGS = { href: "/ajustes", label: "Ajustes", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1" };
 
@@ -212,9 +213,9 @@ export function SiteHeader({ user }: { user: User | null }) {
                 href="/ajustes"
                 aria-label={`Ajustes de la cuenta de ${user.name ?? user.email}`}
                 title={user.name ?? user.email ?? undefined}
-                className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-medium transition-colors ${isActive(pathname, "/ajustes") ? "border-accent text-accent-soft" : "border-line text-muted hover:border-accent/60 hover:text-foreground"}`}
+                className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border text-xs font-medium transition-colors ${isActive(pathname, "/ajustes") ? "border-accent text-accent-soft" : "border-line text-muted hover:border-accent/60 hover:text-foreground"}`}
               >
-                {initials(user)}
+                <FotoPerfil avatar={user.avatar} seed={user.id} fallback={initials(user)} className="h-full w-full" />
               </Link>
             ) : (
               <Link

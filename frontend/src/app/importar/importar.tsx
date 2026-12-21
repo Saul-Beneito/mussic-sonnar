@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { ButtonLink, inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { genreLabel } from "@/lib/genres";
-import { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, MAX_LISTENS, MAX_TASTES, listenBatches, parseLines, readImportFiles, type ImportItem, type Listen, type Service } from "@/lib/importar";
+import { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, MAX_LISTENS, MAX_TASTES, IMPORT_BATCH, listenBatches, parseLines, readImportFiles, type ImportItem, type Listen, type Service } from "@/lib/importar";
 import { SOURCE_LABEL, itemKey, type ImportSource, type ListenSummary, type PlaylistFull, type Taste } from "@/lib/types";
 
 type Method = "FILE" | "LASTFM" | "LIST";
@@ -55,7 +55,7 @@ function fromPlaylist(p: PlaylistFull): Found {
   return {
     source: "LIST",
     playlist: p.name,
-    items: [...[...artists.values()].sort((a, b) => b.count - a.count).slice(0, MAX_TASTES), ...tracks.slice(0, MAX_TASTES)],
+    items: [...[...artists.values()].sort((a, b) => b.count - a.count).slice(0, 1000), ...tracks.slice(0, 1000)],
     missing: [],
     unit: "canciones",
     listens: [],
@@ -186,11 +186,16 @@ export function Importar({ tastes, listens, playlist = null }: { tastes: Taste[]
     run(async () => {
       const f = found!;
       const chosen = f.items.filter((i) => kinds.has(i.kind) && selected.has(keyOf(i)));
-      const { imported, skipped } = chosen.length
-        ? await api<{ imported: number; skipped: number }>("/me/import", {
-            body: { tastes: chosen.map(({ kind, name, artistName }) => ({ kind, name, artistName })), source: f.source },
-          })
-        : { imported: 0, skipped: 0 };
+      // En tandas: el servidor admite un tamaño máximo por petición
+      let imported = 0;
+      let skipped = 0;
+      for (let i = 0; i < chosen.length; i += IMPORT_BATCH) {
+        const r = await api<{ imported: number; skipped: number }>("/me/import", {
+          body: { tastes: chosen.slice(i, i + IMPORT_BATCH).map(({ kind, name, artistName }) => ({ kind, name, artistName })), source: f.source },
+        });
+        imported += r.imported;
+        skipped += r.skipped;
+      }
       // Los gustos ya están guardados: si fallan las escuchas, se dice sin perderlos
       let heard = 0;
       let listensError: string | null = null;
@@ -215,7 +220,7 @@ export function Importar({ tastes, listens, playlist = null }: { tastes: Taste[]
             {done.added === 0 && done.listens > 0 ? "Hemos guardado tus escuchas." : done.added === 0 ? (done.skipped > 0 ? "No hemos añadido nada." : "No había nada nuevo: ya lo tenías todo.") : `Hemos añadido ${done.added} ${done.added === 1 ? "gusto" : "gustos"} a tu perfil.`}
           </p>
           {done.added > 0 && done.already > 0 && <p className="mt-1 text-sm text-muted">{done.already === 1 ? "Otro ya lo tenías." : `Otros ${done.already} ya los tenías.`}</p>}
-          {done.skipped > 0 && <p className="mt-1 text-sm text-muted">{`${done.skipped === 1 ? "1 no ha cabido" : `${done.skipped} no han cabido`}: se pueden guardar hasta 300 gustos. Quita alguno en Mi Música para añadir más.`}</p>}
+          {done.skipped > 0 && <p className="mt-1 text-sm text-muted">{`${done.skipped === 1 ? "1 no ha cabido" : `${done.skipped} no han cabido`}: se pueden guardar hasta ${MAX_TASTES.toLocaleString("es")} gustos. Quita alguno en Mi Música para añadir más.`}</p>}
           {done.listens > 0 && <p className="mt-1 text-sm text-muted">{`Escuchas guardadas de ${done.listens === 1 ? "1 canción" : `${done.listens.toLocaleString("es")} canciones`}. Las tienes en Mi Música.`}</p>}
           {done.listensError && (
             <p role="alert" className="mt-1 text-sm text-red-300">
@@ -683,7 +688,7 @@ function Revisar({
         </button>
         {count > room && (
           <p className="text-sm text-muted">
-            {room === 0 ? `Ya tienes ${MAX_TASTES} gustos, el máximo. Quita alguno en Mi Música para añadir más.` : `Te caben ${room} más (el máximo son ${MAX_TASTES}): quita ${count - room}.`}
+            {room === 0 ? `Ya tienes ${MAX_TASTES.toLocaleString("es")} gustos, el máximo. Quita alguno en Mi Música para añadir más.` : `Te caben ${room} más (el máximo son ${MAX_TASTES.toLocaleString("es")}): quita ${count - room}.`}
           </p>
         )}
         <button type="button" disabled={busy} onClick={onBack} className={ghost}>

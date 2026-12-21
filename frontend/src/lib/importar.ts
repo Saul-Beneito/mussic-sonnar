@@ -5,7 +5,7 @@
 import { MAX_FILE, decodeText, listZip, type ImportResult, type Listen } from "./importar-comun";
 import { fileKind, readMusicFiles, type MusicFile, type Service } from "./importar-servicios";
 
-export { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, MAX_LISTENS, MAX_TASTES, type ImportItem, type ImportResult, type Listen } from "./importar-comun";
+export { DEFAULT_ARTISTS, DEFAULT_TRACKS, MAX_LINES, MAX_LISTENS, MAX_TASTES, IMPORT_BATCH, type ImportItem, type ImportResult, type Listen } from "./importar-comun";
 export type { Service } from "./importar-servicios";
 
 const MAX_NESTED = 3;

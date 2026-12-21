@@ -28,6 +28,8 @@ model User {
   learnFromLikes Boolean  @default(true) @map("learn_from_likes")
   // Idiomas en los que quiere recomendaciones (vacío = todos)
   languages      String[] @default([])
+  // Foto de perfil elegida: { kind: "ARTIST", name } o { kind: "ALBUM", name, artist, image } (ver src/auth/avatar.ts)
+  avatar         Json?
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 

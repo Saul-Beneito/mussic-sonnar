@@ -62,7 +62,7 @@ describe('Amigos (e2e)', () => {
 
     // Se encuentra por nombre de usuario y por nombre, nunca por email
     const byUser = await request(server).get('/me/friends/search').query({ q: bea }).set('Cookie', anaCookie).expect(200);
-    expect(byUser.body.items).toEqual([{ username: bea, name: 'Bea Prueba', relation: 'ninguna' }]);
+    expect(byUser.body.items).toEqual([{ username: bea, name: 'Bea Prueba', avatar: null, relation: 'ninguna' }]);
     const byName = await request(server).get('/me/friends/search').query({ q: 'bea prue' }).set('Cookie', anaCookie).expect(200);
     expect(byName.body.items.map((i: { username: string }) => i.username)).toContain(bea);
     const byEmail = await request(server).get('/me/friends/search').query({ q: emails[1] }).set('Cookie', anaCookie).expect(200);
