@@ -12,6 +12,7 @@ import { api } from "@/lib/api-client";
 import { artistHref, itemKey, type PlaylistFull, type PlaylistItem, type SearchResults } from "@/lib/types";
 import { IconoExportar, Mosaico } from "../playlists";
 import { Exportar } from "./exportar";
+import { Recomendadas } from "./recomendadas";
 
 const ghost = "rounded-full border border-line px-5 py-2.5 text-sm hover:border-accent/60 disabled:opacity-60";
 
@@ -223,6 +224,7 @@ export function Detalle({ playlist, favorites, exporting = false }: { playlist: 
           ))}
         </ol>
       )}
+      <Recomendadas playlistId={playlist.id} items={items} onAdd={add} />
     </>
   );
 }
