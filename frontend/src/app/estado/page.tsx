@@ -49,7 +49,7 @@ export default function Home() {
         <h1 className="text-4xl font-semibold tracking-tight">
           Mussic <span className="text-accent">Sonnar</span>
         </h1>
-        <p className="mt-2 text-muted">Find your next favorite sound</p>
+        <p className="mt-2 text-muted">Encuentra tu próximo sonido favorito</p>
         <Suspense fallback={<p className="mt-10 text-sm text-muted">Comprobando conexiones…</p>}>
           <EstadoConexiones />
         </Suspense>

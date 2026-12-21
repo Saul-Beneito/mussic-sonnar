@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: { default: "Mussic Sonnar", template: "%s · Mussic Sonnar" },
-  description: "Find your next favorite sound",
+  description: "Encuentra tu próximo sonido favorito",
 };
 
 async function Cabecera() {
