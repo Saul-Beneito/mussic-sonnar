@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
+import { readAvatar, type Avatar } from '../auth/avatar.js';
 import type { PublicUser } from '../auth/auth.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isValidUsername, normalizeUsername, USERNAME_RULES } from './username.js';
@@ -10,6 +11,7 @@ export type Relation = 'amigos' | 'enviada' | 'recibida' | 'ninguna';
 export interface FriendCard {
   username: string;
   name: string | null;
+  avatar: Avatar | null;
   since: Date;
 }
 
@@ -17,7 +19,7 @@ const MAX_PENDING = 100;
 const MAX_FRIENDS = 500;
 const SEARCH_LIMIT = 20;
 
-const card = { id: true, username: true, name: true } as const;
+const card = { id: true, username: true, name: true, avatar: true } as const;
 
 @Injectable()
 export class FriendsService {
@@ -75,7 +77,7 @@ export class FriendsService {
       const mine = row.requesterId === user.id;
       const other = mine ? row.addressee : row.requester;
       if (!other.username) continue;
-      const item = { username: other.username, name: other.name, since: row.acceptedAt ?? row.createdAt };
+      const item = { username: other.username, name: other.name, avatar: readAvatar(other.avatar), since: row.acceptedAt ?? row.createdAt };
       if (row.accepted) friends.push(item);
       else (mine ? outgoing : incoming).push(item);
     }
@@ -110,7 +112,7 @@ export class FriendsService {
     };
     // Primero quien tiene exactamente ese nombre de usuario
     found.sort((a, b) => Number(b.username === q) - Number(a.username === q));
-    return { items: found.map((f) => ({ username: f.username!, name: f.name, relation: relation(f.id) })) };
+    return { items: found.map((f) => ({ username: f.username!, name: f.name, avatar: readAvatar(f.avatar), relation: relation(f.id) })) };
   }
 
   // Pide amistad. Si la otra persona ya te la había pedido, quedáis como amigos directamente.
@@ -186,7 +188,7 @@ export class FriendsService {
     const commonArtists = [...theirArtists].filter(([key]) => mine.has(id('ARTIST', key))).map(([, name]) => name);
 
     return {
-      user: { username: target.username, name: target.name, since: link.acceptedAt ?? link.createdAt },
+      user: { username: target.username, name: target.name, avatar: readAvatar(target.avatar), since: link.acceptedAt ?? link.createdAt },
       tastes: theirTastes.map(item),
       favorites: theirFavorites.map(item),
       commonArtists,

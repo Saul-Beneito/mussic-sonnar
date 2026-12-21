@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { CoverArt } from "@/components/cover-art";
+import { FotoPerfil } from "@/components/foto-perfil";
 import { SectionTitle, inputClass } from "@/components/ui";
 import { api } from "@/lib/api-client";
-import type { FriendCard, FriendsList, Relation } from "@/lib/types";
+import type { Avatar, FriendCard, FriendsList, Relation } from "@/lib/types";
 
 interface Found {
   username: string;
   name: string | null;
+  avatar?: Avatar | null;
   relation: Relation;
 }
 
@@ -18,11 +19,11 @@ const primary = `${small} bg-accent text-white hover:bg-accent-strong`;
 const ghost = `${small} border border-line text-muted hover:border-accent/60 hover:text-foreground`;
 const dateFormat = new Intl.DateTimeFormat("es", { day: "numeric", month: "long", year: "numeric" });
 
-function Persona({ person, href, children }: { person: { username: string; name: string | null }; href?: string; children?: ReactNode }) {
+function Persona({ person, href, children }: { person: { username: string; name: string | null; avatar?: Avatar | null }; href?: string; children?: ReactNode }) {
   const body = (
     <>
       <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-line">
-        <CoverArt seed={person.username} variant="avatar" className="h-full w-full" />
+        <FotoPerfil avatar={person.avatar} seed={person.username} className="h-full w-full" />
       </div>
       <div className="min-w-0">
         <p className="truncate font-medium">{person.name ?? `@${person.username}`}</p>

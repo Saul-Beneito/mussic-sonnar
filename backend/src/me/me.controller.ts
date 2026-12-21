@@ -15,6 +15,8 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import type { PublicUser } from '../auth/auth.service.js';
+import { isDeezerImage, type Avatar } from '../auth/avatar.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { CurrentUser, SessionGuard } from '../auth/session.js';
 import { InsightsService } from '../insights/insights.service.js';
 import { ImportsService } from '../imports/imports.service.js';
@@ -64,6 +66,10 @@ const ImportSchema = z.object({
   languages: z.lazy(() => Languages).optional(),
   source: z.enum(['MANUAL', 'LASTFM', 'SPOTIFY', 'APPLE', 'YOUTUBE', 'LIST']).default('MANUAL'),
 });
+
+const AvatarSchema = z
+  .object({ kind: z.enum(['ARTIST', 'ALBUM']), name: text, artist: text.optional() })
+  .refine((a) => a.kind === 'ARTIST' || a.artist, { message: 'Falta el artista del disco', path: ['artist'] });
 
 const GenresSchema = z.object({
   artists: z.array(z.object({ name: text, count: z.number().min(0).max(1e9) })).min(1, 'Elige al menos un artista').max(50, 'Como mucho 50 artistas'),
@@ -151,6 +157,30 @@ export class MeController {
   @Patch('settings')
   async saveSettings(@CurrentUser() user: PublicUser, @Body({ schema: SettingsSchema }) body: z.infer<typeof SettingsSchema>) {
     return this.prisma.user.update({ where: { id: user.id }, data: body, select: settingsFields });
+  }
+
+  // Foto de perfil: la de un artista o la portada de un álbum. Se comprueba que existe en Deezer.
+  @Put('avatar')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async setAvatar(@CurrentUser() user: PublicUser, @Body({ schema: AvatarSchema }) body: z.infer<typeof AvatarSchema>) {
+    let avatar: Avatar;
+    if (body.kind === 'ARTIST') {
+      const found = (await this.music.findArtist(body.name).catch(() => null)) ?? (await this.music.artistBrief(body.name).catch(() => null));
+      if (!found) throw new NotFoundException('No hemos encontrado ese artista');
+      avatar = { kind: 'ARTIST', name: found.name };
+    } else {
+      const album = await this.music.albumInfo(body.artist!, body.name);
+      if (!album.image || !isDeezerImage(album.image)) throw new BadRequestException('Ese disco no tiene portada');
+      avatar = { kind: 'ALBUM', name: album.name, artist: album.artist, image: album.image };
+    }
+    await this.prisma.user.update({ where: { id: user.id }, data: { avatar } });
+    return { avatar };
+  }
+
+  @Delete('avatar')
+  @HttpCode(204)
+  async removeAvatar(@CurrentUser() user: PublicUser) {
+    await this.prisma.user.update({ where: { id: user.id }, data: { avatar: Prisma.DbNull } });
   }
 
   @Get('tastes')

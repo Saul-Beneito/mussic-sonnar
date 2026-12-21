@@ -1,5 +1,8 @@
 // Tipos de las respuestas del backend.
 
+// Foto de perfil: la de un artista o la portada de un álbum
+export type Avatar = { kind: "ARTIST"; name: string } | { kind: "ALBUM"; name: string; artist: string; image: string };
+
 export interface User {
   id: string;
   email: string | null;
@@ -7,6 +10,7 @@ export interface User {
   // Nombre público para los amigos (null hasta que lo elige)
   username: string | null;
   isGuest: boolean;
+  avatar?: Avatar | null;
   createdAt: string;
 }
 
@@ -229,6 +233,7 @@ export type Relation = "amigos" | "enviada" | "recibida" | "ninguna";
 export interface FriendCard {
   username: string;
   name: string | null;
+  avatar?: Avatar | null;
   since: string;
 }
 

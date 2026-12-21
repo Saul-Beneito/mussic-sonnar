@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CoverArt } from "@/components/cover-art";
+import { FotoPerfil } from "@/components/foto-perfil";
 import { FadeIn } from "@/components/fade-in";
 import { LoginPrompt } from "@/components/ui";
 import { apiGet, getCurrentUser } from "@/lib/api-server";
@@ -46,7 +46,7 @@ async function Contenido({ params }: { params: Params }) {
     <>
       <FadeIn className="flex flex-wrap items-center gap-5 pt-10 sm:gap-7 sm:pt-14">
         <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 border-accent/70 shadow-[0_0_40px_-6px] shadow-accent/60 sm:h-32 sm:w-32">
-          <CoverArt seed={friend.username} variant="avatar" className="h-full w-full" />
+          <FotoPerfil avatar={friend.avatar} seed={friend.username} className="h-full w-full" />
         </div>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-3xl font-semibold tracking-tight sm:text-4xl">{friend.name ?? `@${friend.username}`}</h1>
